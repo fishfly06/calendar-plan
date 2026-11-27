@@ -7,7 +7,7 @@ import type { CalendarItem, ScheduleData } from './schedule'
 import { localDate, sampleItems } from './samples'
 import { fullDate, ItemDetails, ItemFormDialog, itemTime } from './ItemDialog'
 import { DayList, WeekList } from './ScheduleLists'
-import { loadSchedule, saveScheduleItem, saveScheduleRecords } from './scheduleStorage'
+import { deleteScheduleItem, loadSchedule, saveScheduleItem, saveScheduleRecords } from './scheduleStorage'
 import { expandRecurringItems } from './recurrence'
 import { RecurrenceDialog } from './RecurrenceDialog'
 
@@ -67,6 +67,13 @@ export function App() {
   async function saveRules(updated: ScheduleData) {
     await saveScheduleRecords(updated)
     setSchedule(updated)
+  }
+
+  async function removeItem(item: CalendarItem) {
+    if (!window.confirm(`删除「${item.title}」？`)) return
+    const saved = await deleteScheduleItem(item.id)
+    setSchedule((previous) => previous && ({ ...previous, items: saved.items }))
+    setDialog(undefined)
   }
 
   return (
@@ -169,7 +176,8 @@ export function App() {
       )}
       {dialog?.mode === 'details' && (
         <ItemDetails item={dialog.item} close={() => setDialog(undefined)}
-          edit={() => setDialog({ mode: 'form', item: dialog.item })} />
+          edit={() => setDialog({ mode: 'form', item: dialog.item })}
+          remove={() => removeItem(dialog.item)} />
       )}
       {editingRules && schedule && <RecurrenceDialog schedule={schedule} close={() => setEditingRules(false)} save={saveRules} />}
     </>

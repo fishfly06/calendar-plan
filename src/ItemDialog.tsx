@@ -86,22 +86,42 @@ export function ItemFormDialog({ date, item, close, save }: {
   )
 }
 
-export function ItemDetails({ item, close, edit }: { item: CalendarItem; close: () => void; edit: () => void }) {
+export function ItemDetails({ item, close, edit, remove }: {
+  item: CalendarItem
+  close: () => void
+  edit: () => void
+  remove: () => Promise<void>
+}) {
   const date = new Date(`${item.start.slice(0, 10)}T12:00`)
   const kind = item.kind === 'course' ? '课程' : '任务'
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function deleteItem() {
+    setBusy(true)
+    try {
+      await remove()
+    } catch {
+      setError('删除失败，请重试。')
+      setBusy(false)
+    }
+  }
+
   return (
-    <Modal title={item.title} close={close}>
+    <Modal title={item.title} close={close} busy={busy}>
       <p className={`detail-kind ${item.kind}`}><span className="dot" />{kind}</p>
       <dl className="detail-fields">
         <dt>日期</dt><dd>{date.getFullYear()}年{fullDate.format(date)}</dd>
         <dt>时间</dt><dd>{itemTime(item)}</dd>
         {item.notes && <><dt>备注</dt><dd>{item.notes}</dd></>}
       </dl>
+      {error && <p role="alert" className="form-error">{error}</p>}
       {!item.id.includes(':') && <div className="form-actions">
+        {item.kind === 'task' && <button className="button" type="button" onClick={deleteItem} disabled={busy}>删除任务</button>}
         <button className="button primary" type="button" onClick={(event) => {
           event.currentTarget.closest('dialog')?.close()
           edit()
-        }}>编辑{kind}</button>
+        }} disabled={busy}>编辑{kind}</button>
       </div>}
     </Modal>
   )

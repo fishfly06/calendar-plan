@@ -151,6 +151,18 @@ async (controlPage) => {
     await visible(reopenedWeek.getByRole('button', { name: /09:15.*10:45.*数据结构补课.*课程/ }))
     await reopenedWeek.getByRole('button', { name: /全天.*复习英语/ }).click()
     await visible(reopened.getByRole('dialog').getByText('第五单元', { exact: true }))
+    await reopened.getByRole('button', { name: '关闭' }).click()
+    await reopened.getByRole('button', { name: '上一段' }).click()
+    await reopenedWeek.getByRole('button', { name: /全天.*全天验收事项/ }).click()
+    const deleteDialog = reopened.getByRole('dialog')
+    await visible(deleteDialog.getByRole('button', { name: '删除任务' }))
+    reopened.once('dialog', (confirmation) => confirmation.accept())
+    await deleteDialog.getByRole('button', { name: '删除任务' }).click()
+    await deleteDialog.waitFor({ state: 'hidden' })
+    assert(await reopenedWeek.getByText('全天验收事项', { exact: true }).count() === 0, '删除后周清单应立即更新')
+    await reopened.reload()
+    await reopened.getByRole('button', { name: '周', exact: true }).click()
+    assert(await reopened.getByRole('region', { name: '按天周清单' }).getByText('全天验收事项', { exact: true }).count() === 0, '删除的任务重开后不应恢复')
     await context.close()
   }
 

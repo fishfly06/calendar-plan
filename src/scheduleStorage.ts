@@ -81,6 +81,15 @@ export function saveScheduleItem(item: CalendarItem) {
   })
 }
 
+export function deleteScheduleItem(id: string) {
+  return updateSchedule((data) => {
+    if (!data) throw new Error('Missing schedule snapshot')
+    const items = data.items.filter((item) => item.id !== id)
+    if (items.length === data.items.length) throw new Error('Schedule item not found')
+    return { ...data, items }
+  })
+}
+
 export function saveScheduleRecords(records: Pick<ScheduleData, 'semesters' | 'courses' | 'recurringTasks'>) {
   return updateSchedule((saved) => ({ ...saved ?? emptySchedule(), ...records }))
 }
