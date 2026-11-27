@@ -9,7 +9,8 @@ import { localDate, sampleItems } from './samples'
 import { fullDate, ItemDetails, ItemFormDialog, itemTime } from './ItemDialog'
 import { DayList, WeekList } from './ScheduleLists'
 import { deleteScheduleItem, loadSchedule, saveCompletion, saveFollowingOccurrences, saveOccurrenceOverride, saveScheduleItem, saveScheduleRecords } from './scheduleStorage'
-import { changeFollowingOccurrences, expandRecurringItems } from './recurrence'
+import { changeFollowingOccurrences, expandRecurringItems, saveScheduleRecord } from './recurrence'
+import type { ScheduleRecord } from './recurrence'
 import { RecurrenceDialog } from './RecurrenceDialog'
 
 const plugins = [dayGrid, interaction]
@@ -20,6 +21,7 @@ const views = [
 ] as const
 const clock = { hour: '2-digit', minute: '2-digit', hour12: false } as const
 type OpenDialog = { mode: 'details'; item: CalendarItem } | { mode: 'form'; item?: CalendarItem; following?: boolean }
+const allDates = { start: '0100-01-01', end: '9999-12-31' }
 
 function approveConflict(items: CalendarItem[], changed: (item: CalendarItem) => boolean) {
   const conflict = findTimeConflict(items, changed)
@@ -27,8 +29,6 @@ function approveConflict(items: CalendarItem[], changed: (item: CalendarItem) =>
   const [first, second] = conflict
   return window.confirm(`时间冲突：${first.start.slice(0, 10)}「${first.title}」(${itemTime(first)})与「${second.title}」(${itemTime(second)})重叠。仍要保存吗？`)
 }
-
-const allDates = { start: '0100-01-01', end: '9999-12-31' }
 
 export function App() {
   const calendar = useRef<FullCalendar>(null)
@@ -87,10 +87,12 @@ export function App() {
     return true
   }
 
-  async function saveRules(updated: ScheduleData, sourceId?: string) {
-    if (sourceId && !approveConflict([...updated.items, ...expandRecurringItems({ ...allDates, ...updated })],
-      ({ id }) => id.startsWith(`${sourceId}:`))) return false
-    setSchedule(await saveScheduleRecords(updated))
+  async function saveRules(record: ScheduleRecord) {
+    if (!schedule) throw new Error('Missing schedule snapshot')
+    const updated = saveScheduleRecord(schedule, record)
+    if (!('weekStart' in record) && !approveConflict([...updated.items, ...expandRecurringItems({ ...allDates, ...updated })],
+      ({ id }) => id.startsWith(`${record.id}:`))) return false
+    setSchedule(await saveScheduleRecords(record))
     return true
   }
 

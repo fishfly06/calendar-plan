@@ -18,6 +18,8 @@ async (controlPage) => {
     await button('学期与重复').click()
     await button('课程').click()
     await dialog().getByLabel('课程名称').fill('计算机')
+    await dialog().locator('[name="start-1"]').fill('08:00')
+    await dialog().locator('[name="end-1"]').fill('08:45')
     await dialog().getByLabel('周三').check()
     await dialog().locator('[name="start-3"]').fill('14:00')
     await dialog().locator('[name="end-3"]').fill('15:00')

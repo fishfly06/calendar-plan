@@ -59,11 +59,39 @@ export function changeFollowingOccurrences(schedule: ScheduleData, id: string, r
       ...slot, changes: [...(slot.changes ?? []).filter((entry) => entry.from < from), { from, replacement }],
     }),
   }
-  const occurrenceOverrides = Object.fromEntries(Object.entries(schedule.occurrenceOverrides ?? {}).filter(([key]) => {
+  const beforeCutoff = (key: string) => {
     const [owner, slot, date] = key.split(':')
-    return owner !== sourceId || slot !== slotId || (replacement ? date !== from : date < from)
-  }))
-  return { ...schedule, courses: schedule.courses.map(change), recurringTasks: schedule.recurringTasks.map(change), occurrenceOverrides }
+    return owner !== sourceId || slot !== slotId || date < from
+  }
+  const overrides = Object.entries(schedule.occurrenceOverrides ?? {}).filter(([key]) => beforeCutoff(key) || replacement && key !== id)
+  const completed = replacement ? schedule.completed : Object.fromEntries(Object.entries(schedule.completed ?? {}).filter(([key]) => beforeCutoff(key)))
+  return { ...schedule, courses: schedule.courses.map(change), recurringTasks: schedule.recurringTasks.map(change),
+    occurrenceOverrides: Object.fromEntries(overrides), completed }
+}
+
+export type ScheduleRecord = Semester | Course | RecurringTask
+
+export function saveScheduleRecord(schedule: ScheduleData, record: ScheduleRecord): ScheduleData {
+  if ('weekStart' in record) return { ...schedule, semesters: [...schedule.semesters, record] }
+  if (!('semesterId' in record)) return { ...schedule, recurringTasks: [...schedule.recurringTasks, record] }
+  if (!schedule.courses.some(({ id }) => id === record.id)) return { ...schedule, courses: [...schedule.courses, record] }
+
+  const semester = schedule.semesters.find(({ id }) => id === record.semesterId)
+  if (!semester) throw new Error('Course semester not found')
+  const { startsOn, endsOn, recurrence } = record
+  const { weekStart } = semester
+  const slots = new Map(record.slots.map((slot) => [slot.id, slot]))
+  function keep(key: string) {
+    const [sourceId, slotId, date] = key.split(':')
+    if (sourceId !== record.id) return true
+    const slot = slots.get(slotId)
+    return !!slot && date >= (slot.startsOn ?? startsOn) && date <= (slot.endsOn ?? endsOn)
+      && occursOn(date, slot, weekStart, slot.recurrence ?? recurrence)
+  }
+  return { ...schedule, courses: schedule.courses.map((course) => course.id === record.id ? record : course),
+    occurrenceOverrides: Object.fromEntries(Object.entries(schedule.occurrenceOverrides ?? {}).filter(([key]) => keep(key))),
+    completed: Object.fromEntries(Object.entries(schedule.completed ?? {}).filter(([key]) => keep(key))),
+  }
 }
 
 export function expandRecurringItems({ start, end, ...data }: OccurrenceRange & {

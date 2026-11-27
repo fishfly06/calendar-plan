@@ -37,6 +37,7 @@ async (controlPage) => {
 
     const titles = ['先打开的标签页', '后打开的标签页']
     await Promise.all(tabs.map(async (tab, index) => {
+      tab.on('dialog', (prompt) => prompt.accept())
       const dialog = tab.getByRole('dialog')
       await dialog.getByLabel('标题').fill(titles[index])
       await dialog.getByRole('button', { name: '添加任务' }).click()

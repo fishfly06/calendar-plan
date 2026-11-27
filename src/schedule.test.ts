@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { completionStatus, findTimeConflict, groupWeekItems, itemFromForm } from './schedule'
 import type { CalendarItem } from './schedule'
-import { changeFollowingOccurrences, expandRecurringItems } from './recurrence'
+import { changeFollowingOccurrences, expandRecurringItems, saveScheduleRecord } from './recurrence'
 import type { ScheduleData } from './schedule'
 
 const input = { title: ' 复习英语 ', date: '2026-11-27', notes: ' 第五单元 ', start: '09:05', end: '09:40' }
@@ -165,4 +165,20 @@ it('检测实际时段部分重叠，忽略本身、相接时段和全天事项'
   const allDay: CalendarItem = { ...candidate, id: 'all-day', allDay: true, start: '2026-09-17' }
   expect(findTimeConflict([candidate, adjacent, allDay], (item) => item.id === candidate.id)).toBeUndefined()
   expect(findTimeConflict([candidate, adjacent, overlapping], (item) => item.id === candidate.id)).toEqual([candidate, overlapping])
+})
+
+it('更新整门课时保留仍有效的例外和完成记录，清除已移除时段的记录', () => {
+  const labId = 'cs:lab:2026-09-16'
+  const theoryId = 'cs:theory:2026-09-14'
+  const moved: CalendarItem = { id: labId, title: '实验', notes: '', kind: 'course', allDay: false,
+    start: '2026-09-17T14:00', end: '2026-09-17T15:00' }
+  const schedule: ScheduleData = { ...semesterSchedule, occurrenceOverrides: { [labId]: moved, [theoryId]: null },
+    completed: { [labId]: true, [theoryId]: true } }
+  const course = schedule.courses[0]
+  const updated = saveScheduleRecord(schedule, { ...course, title: '计算机基础', slots: [course.slots[0]] })
+  expect(updated.courses).toHaveLength(1)
+  expect(updated.occurrenceOverrides).toEqual({ [theoryId]: null })
+  expect(updated.completed).toEqual({ [theoryId]: true })
+  expect(expandRecurringItems({ ...updated, start: '2026-09-14', end: '2026-09-21' }))
+    .toMatchObject([{ id: 'cs:theory:2026-09-21', title: '计算机基础' }])
 })

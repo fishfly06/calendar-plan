@@ -1,5 +1,6 @@
 import type { CalendarItem, ScheduleData } from './schedule'
-import { changeFollowingOccurrences } from './recurrence'
+import { changeFollowingOccurrences, saveScheduleRecord } from './recurrence'
+import type { ScheduleRecord } from './recurrence'
 
 const databaseName = 'calendar-plan'
 const storeName = 'schedule'
@@ -95,9 +96,8 @@ export function deleteScheduleItem(id: string) {
   })
 }
 
-export function saveScheduleRecords(records: Pick<ScheduleData, 'semesters' | 'courses' | 'recurringTasks'>) {
-  const { semesters, courses, recurringTasks } = records
-  return updateSchedule((saved) => ({ ...saved ?? emptySchedule(), semesters, courses, recurringTasks }))
+export function saveScheduleRecords(record: ScheduleRecord) {
+  return updateSchedule((saved) => saveScheduleRecord(saved ?? emptySchedule(), record))
 }
 
 export function saveOccurrenceOverride(id: string, replacement: CalendarItem | null) {

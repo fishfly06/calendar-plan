@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Course, RecurringTask, ScheduleData, Semester, WeekdaySlot } from './schedule'
+import type { ScheduleRecord } from './recurrence'
 
 const days = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
 const today = () => {
@@ -11,11 +12,12 @@ const today = () => {
 export function RecurrenceDialog({ schedule, close, save }: {
   schedule: ScheduleData
   close: () => void
-  save: (schedule: ScheduleData, sourceId?: string) => Promise<boolean>
+  save: (record: ScheduleRecord) => Promise<boolean>
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [kind, setKind] = useState<'semester' | 'course' | 'task'>('semester')
   const [semesterId, setSemesterId] = useState(schedule.semesters[0]?.id ?? '')
+  const [courseId, setCourseId] = useState('')
   const [selectedDays, setSelectedDays] = useState<number[]>([1])
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -29,20 +31,25 @@ export function RecurrenceDialog({ schedule, close, save }: {
     const fields = new FormData(event.currentTarget)
     const value = (name: string) => String(fields.get(name) ?? '')
     const id = `repeat-${crypto.getRandomValues(new Uint32Array(3)).join('-')}`
-    let updated = schedule
+    let record: ScheduleRecord
     if (kind === 'semester') {
       const semester: Semester = { id, name: value('name').trim(), weekStart: value('weekStart'), endsOn: value('endsOn') }
       if (!semester.name || !semester.weekStart || new Date(`${semester.weekStart}T00:00:00Z`).getUTCDay() !== 1 || semester.weekStart > semester.endsOn) {
         setError('请填写名称，并确认第一周从周一开始，且结束日期不早于周一。')
         return
       }
-      updated = { ...schedule, semesters: [...schedule.semesters, semester] }
+      record = semester
     } else {
+      const existingCourse = schedule.courses.find(({ id: courseId }) => courseId === value('course'))
       const slots: WeekdaySlot[] = selectedDays.map((weekday) => ({
         id: `weekday-${weekday}`,
         weekdays: [weekday],
         startTime: allDay && kind === 'task' ? '00:00' : value(`start-${weekday}`),
         endTime: allDay && kind === 'task' ? '00:00' : value(`end-${weekday}`),
+        startsOn: kind === 'course' && value(`slot-start-${weekday}`) || undefined,
+        endsOn: kind === 'course' && value(`slot-end-${weekday}`) || undefined,
+        recurrence: kind === 'course' && value(`slot-recurrence-${weekday}`) ?
+          value(`slot-recurrence-${weekday}`) as Course['recurrence'] : undefined,
       }))
       if (!value('title').trim() || !slots.length || !allDay && slots.some((slot) => !slot.startTime || slot.endTime <= slot.startTime)) {
         setError('请填写标题、至少一个星期，并设置有效的时段。')
@@ -56,15 +63,27 @@ export function RecurrenceDialog({ schedule, close, save }: {
           return
         }
         const course: Course = {
-          id, semesterId: semester.id, title: value('title').trim(), notes: value('notes').trim(),
+          id: existingCourse?.id ?? id, semesterId: semester.id, title: value('title').trim(), notes: value('notes').trim(),
           startsOn: value('startsOn'), endsOn: value('endsOn'),
-          recurrence: value('recurrence') as Course['recurrence'], slots, trackCompletion: fields.has('trackCompletion'),
+          recurrence: value('recurrence') as Course['recurrence'],
+          slots: slots.map((slot) => {
+            const previous = existingCourse?.slots.find(({ id }) => id === slot.id)
+            return previous ? { ...previous, ...slot } : slot
+          }), trackCompletion: fields.has('trackCompletion'),
         }
         if (course.startsOn < semester.weekStart || course.endsOn > semester.endsOn || course.startsOn > course.endsOn) {
           setError('课程日期必须在学期范围内。')
           return
         }
-        updated = { ...schedule, courses: [...schedule.courses, course] }
+        if (slots.some((slot) => {
+          const start = slot.startsOn ?? course.startsOn
+          const end = slot.endsOn ?? course.endsOn
+          return start < semester.weekStart || end > semester.endsOn || start > end
+        })) {
+          setError('时段的起止日期必须有效，且位于学期范围内。')
+          return
+        }
+        record = course
       } else {
         const task: RecurringTask = {
           id, title: value('title').trim(), notes: value('notes').trim(), startsOn: value('startsOn'),
@@ -74,14 +93,14 @@ export function RecurrenceDialog({ schedule, close, save }: {
           setError('结束日期必须晚于开始日期。')
           return
         }
-        updated = { ...schedule, recurringTasks: [...schedule.recurringTasks, task] }
+        record = task
       }
     }
 
     setSaving(true)
     setError('')
     try {
-      if (await save(updated, kind === 'semester' ? undefined : id)) ref.current?.close()
+      if (await save(record)) ref.current?.close()
       else setSaving(false)
     } catch {
       setError('无法保存到本地。请重试。')
@@ -90,6 +109,7 @@ export function RecurrenceDialog({ schedule, close, save }: {
   }
 
   const semester = schedule.semesters.find(({ id }) => id === semesterId)
+  const course = schedule.courses.find(({ id }) => id === courseId)
 
   return (
     <dialog ref={ref} aria-labelledby="repeat-title" onClose={close} onCancel={(event) => { if (saving) event.preventDefault() }}>
@@ -99,8 +119,10 @@ export function RecurrenceDialog({ schedule, close, save }: {
       </div>
       <div className="views repeat-tabs" role="group" aria-label="安排类型">
         {([['semester', '学期'], ['course', '课程'], ['task', '每周任务']] as const).map(([value, label]) => (
-          <button key={value} type="button" aria-pressed={kind === value} onClick={() => {
+          <button key={value} type="button" aria-pressed={kind === value} disabled={saving} onClick={() => {
+            if (value === kind) return
             setKind(value)
+            setCourseId('')
             setSelectedDays([1])
             setAllDay(false)
           }}>{label}</button>
@@ -112,12 +134,20 @@ export function RecurrenceDialog({ schedule, close, save }: {
           <label>第一周周一<input name="weekStart" type="date" defaultValue="2026-09-07" required disabled={saving} /></label>
           <label>学期结束日期<input name="endsOn" type="date" defaultValue="2027-01-17" required disabled={saving} /></label>
         </> : <>
+          {kind === 'course' && schedule.courses.length > 0 && <label>课程设置<select name="course" value={courseId} onChange={(event) => {
+            const selected = schedule.courses.find(({ id }) => id === event.target.value)
+            setCourseId(event.target.value)
+            setSemesterId(selected?.semesterId ?? schedule.semesters[0]?.id ?? '')
+            setSelectedDays(selected?.slots.flatMap(({ weekdays }) => weekdays) ?? [1])
+          }} disabled={saving}>
+            <option value="">新建课程</option>{schedule.courses.map((entry) => <option key={entry.id} value={entry.id}>{entry.title}</option>)}
+          </select></label>}
           {kind === 'course' && <label>学期<select name="semester" value={semesterId} onChange={(event) => setSemesterId(event.target.value)} disabled={saving} required>
             <option value="">选择学期</option>{schedule.semesters.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select></label>}
-          <label>{kind === 'course' ? '课程名称' : '任务标题'}<input name="title" required disabled={saving} /></label>
-          <label>备注<textarea name="notes" rows={2} disabled={saving} /></label>
-          <label className="checkbox"><input name="trackCompletion" type="checkbox" disabled={saving} />跟踪完成状态</label>
+          <label>{kind === 'course' ? '课程名称' : '任务标题'}<input key={`${kind}-${courseId}`} name="title" defaultValue={course?.title} required disabled={saving} /></label>
+          <label>备注<textarea key={`${kind}-${courseId}`} name="notes" rows={2} defaultValue={course?.notes} disabled={saving} /></label>
+          <label className="checkbox"><input key={`${kind}-${courseId}`} name="trackCompletion" type="checkbox" defaultChecked={course?.trackCompletion} disabled={saving} />跟踪完成状态</label>
           <div className="weekday-options" aria-label="重复星期">
             {days.map((label, index) => <label className="checkbox" key={index}>
               <input type="checkbox" checked={selectedDays.includes(index + 1)} disabled={saving}
@@ -126,17 +156,27 @@ export function RecurrenceDialog({ schedule, close, save }: {
           </div>
           {kind === 'task' && <label className="checkbox"><input type="checkbox" checked={allDay} onChange={(event) => setAllDay(event.target.checked)} disabled={saving} />全天任务</label>}
           <div className="weekday-slots" hidden={allDay && kind === 'task'}>
-            {selectedDays.map((weekday) => <fieldset className="time-fields weekday-slot" key={weekday} disabled={saving}>
-              <legend>{days[weekday - 1]}</legend>
-              <label>开始<input name={`start-${weekday}`} type="time" defaultValue="09:00" required /></label>
-              <label>结束<input name={`end-${weekday}`} type="time" defaultValue="10:00" required /></label>
-            </fieldset>)}
+            {selectedDays.map((weekday) => {
+              const slot = course?.slots.find(({ weekdays }) => weekdays.includes(weekday))
+              return <fieldset className="time-fields weekday-slot" key={`${kind}-${courseId}-${weekday}`} disabled={saving || allDay}>
+                <legend>{days[weekday - 1]}</legend>
+                <label>开始<input name={`start-${weekday}`} type="time" defaultValue={slot?.startTime ?? '09:00'} required /></label>
+                <label>结束<input name={`end-${weekday}`} type="time" defaultValue={slot?.endTime ?? '10:00'} required /></label>
+                {kind === 'course' && <>
+                  <label>时段重复规则<select name={`slot-recurrence-${weekday}`} defaultValue={slot?.recurrence ?? ''}>
+                    <option value="">沿用课程</option><option value="weekly">每周</option><option value="odd">单周</option><option value="even">双周</option>
+                  </select></label>
+                  <label>时段开始日期<input name={`slot-start-${weekday}`} type="date" defaultValue={slot?.startsOn} /></label>
+                  <label>时段结束日期<input name={`slot-end-${weekday}`} type="date" defaultValue={slot?.endsOn} /></label>
+                </>}
+              </fieldset>
+            })}
           </div>
-          {kind === 'course' && <label>重复规则<select name="recurrence" defaultValue="weekly" disabled={saving}>
+          {kind === 'course' && <label>重复规则<select key={courseId} name="recurrence" defaultValue={course?.recurrence ?? 'weekly'} disabled={saving}>
             <option value="weekly">每周</option><option value="odd">单周</option><option value="even">双周</option>
           </select></label>}
-          <label>开始日期<input key={`start-${kind}-${semesterId}`} name="startsOn" type="date" defaultValue={kind === 'course' ? semester?.weekStart ?? defaultDate : defaultDate} required disabled={saving} /></label>
-          <label>结束日期<input key={`end-${kind}-${semesterId}`} name="endsOn" type="date" defaultValue={kind === 'course' ? semester?.endsOn ?? defaultDate : defaultDate} required disabled={saving} /></label>
+          <label>开始日期<input key={`start-${kind}-${semesterId}-${courseId}`} name="startsOn" type="date" defaultValue={kind === 'course' ? course?.startsOn ?? semester?.weekStart ?? defaultDate : defaultDate} required disabled={saving} /></label>
+          <label>结束日期<input key={`end-${kind}-${semesterId}-${courseId}`} name="endsOn" type="date" defaultValue={kind === 'course' ? course?.endsOn ?? semester?.endsOn ?? defaultDate : defaultDate} required disabled={saving} /></label>
         </>}
         {error && <p role="alert" className="form-error">{error}</p>}
         <div className="form-actions">
