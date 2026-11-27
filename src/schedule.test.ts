@@ -1,8 +1,50 @@
 import { describe, expect, it } from 'vitest'
 import { groupWeekItems, itemFromForm } from './schedule'
 import type { CalendarItem } from './schedule'
+import { expandRecurringItems } from './recurrence'
 
 const input = { title: ' 复习英语 ', date: '2026-11-27', notes: ' 第五单元 ', start: '09:05', end: '09:40' }
+
+describe('重复事项展开', () => {
+  it('以学期周一为基准生成单双周课程，并遵守每个时段的截止日', () => {
+    const items = expandRecurringItems({
+      start: '2026-09-07', end: '2026-09-20',
+      semesters: [{ id: 'semester', name: '秋季学期', weekStart: '2026-09-07', endsOn: '2026-09-20' }],
+      courses: [
+        { id: 'theory', semesterId: 'semester', title: '理论课', notes: '', startsOn: '2026-09-07', endsOn: '2026-09-20', recurrence: 'weekly', slots: [{ id: 'monday', weekdays: [1], startTime: '09:00', endTime: '10:35' }] },
+        { id: 'lab', semesterId: 'semester', title: '实验课', notes: '', startsOn: '2026-09-07', endsOn: '2026-09-16', recurrence: 'even', slots: [{ id: 'wednesday', weekdays: [3], startTime: '14:00', endTime: '15:35' }] },
+      ],
+    })
+    expect(items.map(({ id, start }) => [id, start])).toEqual([
+      ['theory:monday:2026-09-07', '2026-09-07T09:00'],
+      ['theory:monday:2026-09-14', '2026-09-14T09:00'],
+      ['lab:wednesday:2026-09-16', '2026-09-16T14:00'],
+    ])
+  })
+
+  it('每周重复任务按各星期独立时段并裁切到查询范围', () => {
+    const items = expandRecurringItems({
+      start: '2026-09-07', end: '2026-09-13',
+      recurringTasks: [
+        { id: 'task-weekly', title: '复习', notes: '', startsOn: '2026-09-07', endsOn: '2026-10-31', allDay: false, slots: [
+          { id: 'mon', weekdays: [1], startTime: '08:15', endTime: '08:45' },
+          { id: 'fri', weekdays: [5], startTime: '17:00', endTime: '18:00' },
+        ] },
+      ],
+    })
+    expect(items.map(({ id, start }) => [id, start])).toEqual([
+      ['task-weekly:mon:2026-09-07', '2026-09-07T08:15'],
+      ['task-weekly:fri:2026-09-11', '2026-09-11T17:00'],
+    ])
+  })
+
+  it('按周重复的全天任务仍只生成日期，不产生时段', () => {
+    expect(expandRecurringItems({ start: '2026-09-07', end: '2026-09-13', recurringTasks: [
+      { id: 'reading', title: '读书', notes: '', startsOn: '2026-09-07', endsOn: '2026-09-20', allDay: true,
+        slots: [{ id: 'friday', weekdays: [5], startTime: '00:00', endTime: '00:00' }] },
+    ] })).toMatchObject([{ id: 'reading:friday:2026-09-11', allDay: true, start: '2026-09-11' }])
+  })
+})
 
 it('同一周跨年时保留七个日期，全天事项在当天时段前显示', () => {
   const items: CalendarItem[] = [

@@ -12,6 +12,7 @@
 npx --yes --package @playwright/cli playwright-cli -s=calendar-phase-one open http://127.0.0.1:5173/
 npx --yes --package @playwright/cli playwright-cli -s=calendar-phase-one run-code --filename tests/calendar.e2e.js
 npx --yes --package @playwright/cli playwright-cli -s=calendar-phase-one run-code --filename tests/storage.e2e.js
+npx --yes --package @playwright/cli playwright-cli -s=calendar-phase-one run-code --filename tests/recurrence.e2e.js
 ```
 
 ## 日历与任务

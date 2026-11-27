@@ -1,17 +1,20 @@
-import type { CalendarItem } from './schedule'
+import type { CalendarItem, Course, RecurringTask, ScheduleData, Semester } from './schedule'
 
 const databaseName = 'calendar-plan'
 const storeName = 'schedule'
 const snapshotKey = 'current'
-const version = 1
+const version = 2
 
-type Snapshot = { version: number; items: CalendarItem[] }
+type Snapshot = ScheduleData & { version: number }
+const emptySchedule = (): ScheduleData => ({ items: [], semesters: [], courses: [], recurringTasks: [] })
 
 function openSchedule() {
   return new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(databaseName, version)
     let blocked = false
-    request.onupgradeneeded = () => request.result.createObjectStore(storeName)
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains(storeName)) request.result.createObjectStore(storeName)
+    }
     request.onblocked = () => {
       blocked = true
       reject(new Error('Schedule database upgrade is blocked'))
@@ -25,26 +28,32 @@ function openSchedule() {
   })
 }
 
-async function updateSchedule(update: (items: CalendarItem[] | undefined) => CalendarItem[]) {
+async function updateSchedule(update: (data: ScheduleData | undefined) => ScheduleData) {
   const db = await openSchedule()
   try {
-    return await new Promise<CalendarItem[]>((resolve, reject) => {
+    return await new Promise<ScheduleData>((resolve, reject) => {
       const transaction = db.transaction(storeName, 'readwrite')
       const store = transaction.objectStore(storeName)
       const read = store.get(snapshotKey)
-      let next: CalendarItem[]
+      let next: ScheduleData
       let failure: unknown
 
       transaction.oncomplete = () => resolve(next)
       transaction.onabort = () => reject(failure ?? transaction.error ?? new Error('Schedule transaction aborted'))
       read.onsuccess = () => {
         try {
-          const saved = read.result as Snapshot | undefined
-          if (saved !== undefined && (saved?.version !== version || !Array.isArray(saved.items))) {
+          const saved = read.result as (Snapshot | { version: 1; items: CalendarItem[] }) | undefined
+          if (saved !== undefined && (saved?.version !== 1 && saved?.version !== version || !Array.isArray(saved.items))) {
             throw new Error('Unsupported schedule snapshot')
           }
-          next = update(saved?.items)
-          if (next !== saved?.items) store.put({ version, items: next }, snapshotKey)
+          const data = saved ? {
+            items: saved.items,
+            semesters: 'semesters' in saved ? saved.semesters : [],
+            courses: 'courses' in saved ? saved.courses : [],
+            recurringTasks: 'recurringTasks' in saved ? saved.recurringTasks : [],
+          } : undefined
+          next = update(data)
+          if (next !== data || saved?.version === 1) store.put({ ...next, version }, snapshotKey)
         } catch (error) {
           failure = error
           transaction.abort()
@@ -57,16 +66,21 @@ async function updateSchedule(update: (items: CalendarItem[] | undefined) => Cal
 }
 
 export function loadSchedule(samples: CalendarItem[]) {
-  return updateSchedule((saved) => saved ?? samples)
+  return updateSchedule((saved) => saved ?? { ...emptySchedule(), items: samples })
 }
 
 export function saveScheduleItem(item: CalendarItem) {
-  return updateSchedule((saved) => {
+  return updateSchedule((data) => {
+    const saved = data?.items
     if (!saved) throw new Error('Missing schedule snapshot')
     const index = saved.findIndex((entry) => entry.id === item.id)
-    if (index < 0) return [...saved, item]
-    const next = [...saved]
-    next[index] = item
-    return next
+    const items = [...saved]
+    if (index < 0) items.push(item)
+    else items[index] = item
+    return { ...data, items }
   })
+}
+
+export function saveScheduleRecords(records: Pick<ScheduleData, 'semesters' | 'courses' | 'recurringTasks'>) {
+  return updateSchedule((saved) => ({ ...saved ?? emptySchedule(), ...records }))
 }

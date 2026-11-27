@@ -115,6 +115,12 @@ form textarea { resize: vertical; }
 .checkbox { display: flex; align-items: center; min-height: 33px; }
 .checkbox input { width: 17px; height: 17px; margin: 0; accent-color: var(--primary); }
 .time-fields:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.weekday-slots { display: grid; gap: 8px; }
+.weekday-slots[hidden] { display: none; }
+.weekday-slot { align-items: end; padding: 7px; border: 1px solid var(--line); border-radius: 8px; }
+.weekday-slot legend { color: var(--muted); font-size: 12px; }
+.weekday-options { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.repeat-tabs { margin-bottom: 14px; }
 .time-fields { margin: 0; border: 0; padding: 0; min-width: 0; }
 .form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 5px; }
 dialog > .form-actions { margin-top: 20px; }

@@ -7,6 +7,38 @@ export type CalendarItem = {
   kind: 'task' | 'course'
 } & ({ allDay: true; start: string } | { allDay: false; start: string; end: string })
 
+export type WeekdaySlot = { id: string; weekdays: number[]; startTime: string; endTime: string }
+
+export type Semester = { id: string; name: string; weekStart: string; endsOn: string }
+
+export type Course = {
+  id: string
+  semesterId: string
+  title: string
+  notes: string
+  startsOn: string
+  endsOn: string
+  recurrence: 'weekly' | 'odd' | 'even'
+  slots: WeekdaySlot[]
+}
+
+export type RecurringTask = {
+  id: string
+  title: string
+  notes: string
+  startsOn: string
+  endsOn: string
+  allDay: boolean
+  slots: WeekdaySlot[]
+}
+
+export type ScheduleData = {
+  items: CalendarItem[]
+  semesters: Semester[]
+  courses: Course[]
+  recurringTasks: RecurringTask[]
+}
+
 const minuteTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/
 // shortcut: FullCalendar 6 offsets years 00–99, revisit when upgrading the calendar adapter.
 export const earliestTaskDate = '0100-01-01'

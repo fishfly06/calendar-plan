@@ -1,4 +1,29 @@
 async (controlPage) => {
+  const legacyContext = await controlPage.context().browser().newContext()
+  const legacyPage = await legacyContext.newPage()
+  await legacyPage.goto('http://127.0.0.1:5173/')
+  await legacyPage.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open('calendar-plan', 2)
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => {
+      const transaction = request.result.transaction('schedule', 'readwrite')
+      transaction.objectStore('schedule').put({ version: 1, items: [
+        { id: 'legacy-task', title: '升级保留任务', notes: '来自第二阶段', kind: 'task', allDay: true, start: '2026-11-27' },
+      ] }, 'current')
+      transaction.oncomplete = () => { request.result.close(); resolve() }
+      transaction.onerror = () => reject(transaction.error)
+    }
+  }))
+  await legacyPage.reload()
+  await legacyPage.getByRole('button', { name: '日', exact: true }).click()
+  await legacyPage.getByRole('region', { name: '全天', exact: true }).getByText('升级保留任务').waitFor({ timeout: 5000 })
+  const migrated = await legacyPage.evaluate(() => new Promise((resolve) => {
+    const request = indexedDB.open('calendar-plan', 2)
+    request.onsuccess = () => { const read = request.result.transaction('schedule').objectStore('schedule').get('current'); read.onsuccess = () => resolve(read.result); read.addEventListener('success', () => request.result.close(), { once: true }) }
+  }))
+  if (migrated.version !== 2 || migrated.items[0].id !== 'legacy-task' || !Array.isArray(migrated.courses)) throw new Error('升级应保留旧事项并扩展新记录字段 ' + JSON.stringify(migrated))
+  await legacyContext.close()
+
   const context = await controlPage.context().browser().newContext()
   const firstTab = await context.newPage()
   const secondTab = await context.newPage()

@@ -3,11 +3,13 @@ import FullCalendar from '@fullcalendar/react'
 import dayGrid from '@fullcalendar/daygrid'
 import interaction from '@fullcalendar/interaction'
 import zhCn from '@fullcalendar/core/locales/zh-cn'
-import type { CalendarItem } from './schedule'
+import type { CalendarItem, ScheduleData } from './schedule'
 import { localDate, sampleItems } from './samples'
 import { fullDate, ItemDetails, ItemFormDialog, itemTime } from './ItemDialog'
 import { DayList, WeekList } from './ScheduleLists'
-import { loadSchedule, saveScheduleItem } from './scheduleStorage'
+import { loadSchedule, saveScheduleItem, saveScheduleRecords } from './scheduleStorage'
+import { expandRecurringItems } from './recurrence'
+import { RecurrenceDialog } from './RecurrenceDialog'
 
 const plugins = [dayGrid, interaction]
 const views = [
@@ -21,19 +23,22 @@ type OpenDialog = { mode: 'details'; item: CalendarItem } | { mode: 'form'; item
 export function App() {
   const calendar = useRef<FullCalendar>(null)
   const [selectedDate, setSelectedDate] = useState(() => localDate(new Date()))
-  const [items, setItems] = useState<CalendarItem[]>()
+  const [schedule, setSchedule] = useState<ScheduleData>()
+  const [visibleRange, setVisibleRange] = useState({ start: selectedDate, end: selectedDate })
   const [loadFailed, setLoadFailed] = useState(false)
   const [view, setView] = useState<string>(views[0][0])
   const [title, setTitle] = useState('')
   const [dialog, setDialog] = useState<OpenDialog>()
+  const [editingRules, setEditingRules] = useState(false)
   const isMonth = view === 'dayGridMonth'
+  const items = schedule && [...schedule.items, ...expandRecurringItems({ ...visibleRange, ...schedule })]
   const selectedItems = items?.filter((item) => item.start.slice(0, 10) === selectedDate)
     .sort((first, second) => first.start.localeCompare(second.start)) ?? []
 
   useEffect(() => {
     let active = true
     loadSchedule(sampleItems(new Date())).then(
-      (saved) => { if (active) setItems(saved) },
+      (saved) => { if (active) setSchedule(saved) },
       () => { if (active) setLoadFailed(true) },
     )
     return () => { active = false }
@@ -54,9 +59,14 @@ export function App() {
   async function saveItem(item: CalendarItem) {
     const saved = await saveScheduleItem(item)
     const date = item.start.slice(0, 10)
-    setItems(saved)
+    setSchedule((previous) => previous && ({ ...previous, items: saved.items }))
     setSelectedDate(date)
     calendar.current?.getApi().gotoDate(date)
+  }
+
+  async function saveRules(updated: ScheduleData) {
+    await saveScheduleRecords(updated)
+    setSchedule(updated)
   }
 
   return (
@@ -65,6 +75,7 @@ export function App() {
         <div className="header-inner">
           <div className="brand"><span className="brand-mark" aria-hidden="true"><span /></span>日历计划</div>
           <button className="button primary" disabled={!items} onClick={() => setDialog({ mode: 'form' })}><span aria-hidden="true">＋</span> 新建任务</button>
+          <button className="button" disabled={!schedule} onClick={() => setEditingRules(true)}>学期与重复</button>
         </div>
       </header>
 
@@ -100,7 +111,13 @@ export function App() {
             navLinkDayClick={(date) => setSelectedDate(localDate(date))}
             dateClick={({ date }) => setSelectedDate(localDate(date))}
             dayCellClassNames={({ date }) => localDate(date) === selectedDate ? ['selected-date'] : []}
-            datesSet={({ view: current }) => { setView(current.type); setTitle(current.title) }}
+            datesSet={({ view: current, startStr, endStr }) => {
+              setView(current.type)
+              setTitle(current.title)
+              const lastDate = new Date(`${endStr.slice(0, 10)}T00:00:00Z`)
+              lastDate.setUTCDate(lastDate.getUTCDate() - 1)
+              setVisibleRange({ start: startStr.slice(0, 10), end: lastDate.toISOString().slice(0, 10) })
+            }}
             height="auto"
             fixedWeekCount={false}
             dayHeaderFormat={{ weekday: 'short' }}
@@ -120,7 +137,7 @@ export function App() {
             eventTimeFormat={clock}
             dayMaxEvents={3}
             eventDisplay="block"
-            events={items.map((item) => ({ ...item, classNames: [item.kind] }))}
+            events={(items ?? []).map((item) => ({ ...item, classNames: [item.kind] }))}
             eventClick={({ event }) => {
               const item = items.find(({ id }) => id === event.id)
               if (item) showDetails(item)
@@ -154,6 +171,7 @@ export function App() {
         <ItemDetails item={dialog.item} close={() => setDialog(undefined)}
           edit={() => setDialog({ mode: 'form', item: dialog.item })} />
       )}
+      {editingRules && schedule && <RecurrenceDialog schedule={schedule} close={() => setEditingRules(false)} save={saveRules} />}
     </>
   )
 }

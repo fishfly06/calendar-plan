@@ -97,12 +97,12 @@ export function ItemDetails({ item, close, edit }: { item: CalendarItem; close: 
         <dt>时间</dt><dd>{itemTime(item)}</dd>
         {item.notes && <><dt>备注</dt><dd>{item.notes}</dd></>}
       </dl>
-      <div className="form-actions">
+      {!item.id.includes(':') && <div className="form-actions">
         <button className="button primary" type="button" onClick={(event) => {
           event.currentTarget.closest('dialog')?.close()
           edit()
         }}>编辑{kind}</button>
-      </div>
+      </div>}
     </Modal>
   )
 }
