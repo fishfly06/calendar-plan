@@ -1,0 +1,126 @@
+import { useRef, useState } from 'react'
+import FullCalendar from '@fullcalendar/react'
+import dayGrid from '@fullcalendar/daygrid'
+import timeGrid from '@fullcalendar/timegrid'
+import interaction from '@fullcalendar/interaction'
+import zhCn from '@fullcalendar/core/locales/zh-cn'
+import type { CalendarItem } from './schedule'
+import { localDate, sampleItems } from './samples'
+import { fullDate, ItemDetails, itemTime, TaskDialog } from './ItemDialog'
+
+const plugins = [dayGrid, timeGrid, interaction]
+const views = [
+  ['dayGridMonth', '月'],
+  ['timeGridWeek', '周'],
+  ['timeGridDay', '日'],
+] as const
+const clock = { hour: '2-digit', minute: '2-digit', hour12: false } as const
+
+export function App() {
+  const calendar = useRef<FullCalendar>(null)
+  const [selectedDate, setSelectedDate] = useState(() => localDate(new Date()))
+  const [items, setItems] = useState(() => sampleItems(new Date()))
+  const [view, setView] = useState<string>(views[0][0])
+  const [title, setTitle] = useState('')
+  const [creating, setCreating] = useState(false)
+  const [detail, setDetail] = useState<CalendarItem>()
+  const selectedItems = items.filter((item) => item.start.slice(0, 10) === selectedDate)
+    .sort((first, second) => first.start.localeCompare(second.start))
+
+  function navigate(direction: 'prev' | 'next' | 'today') {
+    const api = calendar.current?.getApi()
+    if (!api) return
+    api[direction]()
+    setSelectedDate(localDate(api.getDate()))
+  }
+
+  function showDetails(item: CalendarItem) {
+    setSelectedDate(item.start.slice(0, 10))
+    setDetail(item)
+  }
+
+  function addItem(item: CalendarItem) {
+    const date = item.start.slice(0, 10)
+    setItems((previous) => [...previous, item])
+    setSelectedDate(date)
+    calendar.current?.getApi().gotoDate(date)
+    setCreating(false)
+  }
+
+  return (
+    <>
+      <header className="site-header">
+        <div className="header-inner">
+          <div className="brand"><span className="brand-mark" aria-hidden="true"><span /></span>日历计划</div>
+          <button className="button primary" onClick={() => setCreating(true)}><span aria-hidden="true">＋</span> 新建任务</button>
+        </div>
+      </header>
+
+      <main className="layout">
+        <section className="calendar-panel" aria-label="日历">
+          <div className="calendar-toolbar">
+            <h1>{title}</h1>
+            <div className="navigation" aria-label="日期导航">
+              <button className="button arrow" aria-label="上一段" onClick={() => navigate('prev')}><span aria-hidden="true">‹</span></button>
+              <button className="button" onClick={() => navigate('today')}>今天</button>
+              <button className="button arrow" aria-label="下一段" onClick={() => navigate('next')}><span aria-hidden="true">›</span></button>
+            </div>
+            <div className="views" role="group" aria-label="视图">
+              {views.map(([key, label]) => (
+                <button key={key} aria-pressed={view === key} onClick={() => calendar.current?.getApi().changeView(key, selectedDate)}>{label}</button>
+              ))}
+            </div>
+          </div>
+          <FullCalendar
+            ref={calendar}
+            plugins={plugins}
+            initialView="dayGridMonth"
+            locale={zhCn}
+            firstDay={1}
+            headerToolbar={false}
+            navLinks
+            navLinkDayClick={(date) => setSelectedDate(localDate(date))}
+            dateClick={({ date }) => setSelectedDate(localDate(date))}
+            dayCellClassNames={({ date }) => localDate(date) === selectedDate ? ['selected-date'] : []}
+            datesSet={({ view: current }) => { setView(current.type); setTitle(current.title) }}
+            height={view === 'dayGridMonth' ? 'auto' : 620}
+            fixedWeekCount={false}
+            dayHeaderFormat={{ weekday: 'short' }}
+            views={{ timeGridWeek: { dayHeaderFormat: { weekday: 'short', day: 'numeric' } } }}
+            allDayText="全天"
+            scrollTime="08:00"
+            slotLabelFormat={clock}
+            eventTimeFormat={clock}
+            dayMaxEvents={3}
+            eventDisplay="block"
+            events={items.map((item) => ({ ...item, classNames: [item.kind] }))}
+            eventClick={({ event }) => {
+              const item = items.find(({ id }) => id === event.id)
+              if (item) showDetails(item)
+            }}
+          />
+          <div className="legend"><span className="task"><i className="dot" />任务</span><span className="course"><i className="dot" />课程</span></div>
+        </section>
+
+        <aside className="agenda" aria-label="当日日程" role="region">
+          <h2>{fullDate.format(new Date(`${selectedDate}T12:00`))}</h2>
+          <p className="agenda-count">{selectedItems.length ? `${selectedItems.length} 项日程` : '当天没有日程'}</p>
+          {selectedItems.length > 0 && (
+            <ul>
+              {selectedItems.map((item) => (
+                <li key={item.id}>
+                  <button className={`agenda-item ${item.kind}`} onClick={() => showDetails(item)}>
+                    <span className="dot" /><span><strong>{item.title}</strong><small>{itemTime(item)}</small></span><span className="agenda-arrow" aria-hidden="true">›</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </aside>
+      </main>
+
+      {creating && <TaskDialog id={`task-${items.length}`} date={selectedDate} close={() => setCreating(false)} add={addItem} />}
+      {detail && <ItemDetails item={detail} close={() => setDetail(undefined)} />}
+    </>
+  )
+}

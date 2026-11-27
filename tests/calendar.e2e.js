@@ -1,0 +1,82 @@
+async (page) => {
+  const assert = (condition, message) => {
+    if (!condition) throw new Error(message)
+  }
+  const visible = (locator) => locator.waitFor({ state: 'visible', timeout: 3000 })
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.clock.setFixedTime(new Date(2026, 10, 27, 12))
+
+  for (const width of [1366, 375]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('http://127.0.0.1:5173/')
+    await visible(page.getByRole('heading', { name: '2026年11月', exact: true }))
+    const calendar = page.getByRole('region', { name: '日历' })
+    const agenda = page.getByRole('region', { name: '当日日程' })
+    const dialog = page.getByRole('dialog')
+    const month = page.getByRole('button', { name: '月', exact: true })
+    const week = page.getByRole('button', { name: '周', exact: true })
+    const day = page.getByRole('button', { name: '日', exact: true })
+
+    await calendar.getByText('数据结构', { exact: true }).click()
+    await visible(dialog.getByText('课程', { exact: true }))
+    await visible(dialog.getByText('第 4 章：树与二叉树。', { exact: true }))
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'hidden' })
+
+    await page.getByRole('button', { name: '今天', exact: true }).click()
+    await week.click()
+    await visible(calendar.locator('.fc-timeGridWeek-view'))
+    const firstDay = calendar.locator('.fc-col-header-cell[data-date]').first()
+    assert(await firstDay.getAttribute('data-date') === '2026-11-23', '周视图应该从周一开始')
+    await visible(calendar.locator('.fc-daygrid-body').getByText('提交周计划', { exact: true }))
+    await day.click()
+    await visible(calendar.locator('.fc-timeGridDay-view'))
+    await visible(calendar.locator('.fc-timegrid-event').getByText('整理课堂笔记', { exact: true }))
+
+    await month.click()
+    await page.getByRole('button', { name: '下一段' }).click()
+    await visible(page.getByRole('heading', { name: '2026年12月', exact: true }))
+    await page.getByRole('button', { name: '上一段' }).click()
+    await visible(page.getByRole('heading', { name: '2026年11月', exact: true }))
+    await calendar.locator('[data-date="2026-11-27"] .fc-daygrid-day-number').click()
+    await visible(agenda.getByText('提交周计划', { exact: true }))
+
+    await page.getByRole('button', { name: '新建任务' }).click()
+    await visible(dialog.getByLabel('标题'))
+    assert(await dialog.getByLabel('标题').evaluate((input) => document.activeElement === input), '新建任务时应聚焦标题')
+    assert(await dialog.getByLabel('日期', { exact: true }).inputValue() === '2026-11-27', '表单应沿用所选日期')
+    await dialog.getByLabel('标题').fill('全天验收事项')
+    await dialog.getByLabel('全天事项').check()
+    await dialog.getByRole('button', { name: '添加任务' }).click()
+    await visible(calendar.locator('[data-date="2026-11-27"]').getByText('全天验收事项', { exact: true }))
+    await week.click()
+    await visible(calendar.locator('.fc-daygrid-body').getByText('全天验收事项', { exact: true }))
+
+    await page.getByRole('button', { name: '新建任务' }).click()
+    await dialog.getByLabel('标题').fill('复习英语')
+    const dateInput = dialog.getByLabel('日期', { exact: true })
+    await dateInput.fill('0099-01-01')
+    assert(await dateInput.evaluate((input) => input.validity.rangeUnderflow), '日期输入应拦截日历无法显示的日期')
+    await dateInput.fill('2026-12-01')
+    await dialog.getByLabel('开始时间').fill('09:05')
+    await dialog.getByLabel('结束时间').fill('09:04')
+    await dialog.getByLabel('备注').fill('第五单元')
+    await dialog.getByRole('button', { name: '添加任务' }).click()
+    await visible(dialog.getByRole('alert').getByText('结束时间必须晚于开始时间。'))
+    await dialog.getByLabel('结束时间').fill('09:40')
+    await dialog.getByRole('button', { name: '添加任务' }).click()
+    await visible(calendar.locator('.fc-timegrid-event').getByText('复习英语', { exact: true }))
+    await agenda.getByRole('button', { name: /复习英语/ }).click()
+    await visible(dialog.getByText('09:05 – 09:40', { exact: true }))
+    await visible(dialog.getByText('第五单元', { exact: true }))
+    await dialog.getByRole('button', { name: '关闭' }).click()
+    await calendar.locator('.fc-timegrid-event').getByText('复习英语', { exact: true }).click()
+    await visible(dialog.getByText('第五单元', { exact: true }))
+    await dialog.getByRole('button', { name: '关闭' }).click()
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${width}px 下页面横向溢出`)
+  }
+
+  assert(errors.length === 0, errors.join('\n'))
+  return '1366px 和 375px 的月周日切换、查看详情、日期导航、全天及定时任务创建全部通过。'
+}

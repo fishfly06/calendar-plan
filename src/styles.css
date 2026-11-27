@@ -1,0 +1,122 @@
+:root {
+  font-family: Inter, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  color: #1c2440;
+  background: #f7f8fc;
+  font-synthesis: none;
+  --surface: #fff;
+  --line: #e7eaf3;
+  --muted: #626e87;
+  --primary: #4d43bf;
+  --task: #5044b7;
+  --task-bg: #eeebff;
+  --course: #147360;
+  --course-bg: #def5ee;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; min-width: 280px; }
+button, input, textarea { font: inherit; }
+button { color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+.site-header { background: var(--surface); border-bottom: 1px solid var(--line); }
+.header-inner, .layout { max-width: 1456px; margin-inline: auto; padding-inline: clamp(12px, 3.25vw, 48px); }
+.header-inner { display: flex; align-items: center; justify-content: space-between; min-height: 72px; }
+.brand { display: flex; align-items: center; gap: 12px; font-size: 18px; font-weight: 750; letter-spacing: .03em; }
+.brand-mark { position: relative; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: var(--primary); }
+.brand-mark span { width: 17px; height: 17px; border: 2px solid white; border-radius: 4px; }
+.brand-mark span::after { content: ''; display: block; margin-top: 3px; border-top: 2px solid white; }
+
+.button { padding: 0 13px; min-height: 38px; border: 1px solid var(--line); border-radius: 9px; background: white; font-size: 13px; font-weight: 650; white-space: nowrap; }
+.button:hover { background: #f3f1ff; }
+.button.primary { min-height: 40px; padding-inline: 15px; background: var(--primary); color: white; border-color: var(--primary); }
+.button.primary:hover { background: #39309e; }
+.button.arrow { min-width: 38px; padding: 0; font-size: 23px; line-height: 1; }
+
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(242px, 282px); align-items: start; gap: 20px; padding-block: 28px; }
+.calendar-panel, .agenda { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 3px 12px #1c244007; }
+.calendar-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; min-height: 76px; padding: 14px 20px; }
+.calendar-toolbar h1 { margin: 0 auto 0 0; font-size: clamp(17px, 2.1vw, 26px); letter-spacing: -.035em; font-weight: 750; }
+.navigation { display: flex; align-items: center; gap: 5px; }
+.views { display: inline-flex; padding: 3px; border: 1px solid #ebeaf5; border-radius: 10px; background: #f4f3fa; }
+.views button { border: 0; min-width: 38px; min-height: 32px; border-radius: 7px; background: transparent; color: #535e76; font-size: 13px; font-weight: 650; }
+.views button[aria-pressed='true'] { background: white; color: var(--primary); box-shadow: 0 1px 5px #2420451a; }
+
+.calendar-panel .fc { --fc-border-color: var(--line); --fc-today-bg-color: transparent; --fc-page-bg-color: white; --fc-neutral-bg-color: #f7f8fc; font-size: 12px; }
+.calendar-panel .fc-scrollgrid { border-inline: 0; }
+.calendar-panel .fc-scrollgrid-section > * { border-inline-end: 0; }
+.calendar-panel .fc-col-header-cell { background: #fafafe; color: var(--muted); }
+.calendar-panel .fc-col-header-cell-cushion { padding: 10px 0; font-weight: 650; }
+.calendar-panel .fc-daygrid-day-frame { min-height: clamp(78px, 11vh, 117px); }
+.calendar-panel .fc-timegrid .fc-daygrid-day-frame { min-height: 0; }
+.calendar-panel .fc-daygrid-day-top { padding: 5px 5px 2px; }
+.calendar-panel .fc-daygrid-day-number { display: grid; place-items: center; min-width: 25px; height: 25px; padding: 0 2px; border-radius: 7px; }
+.calendar-panel .fc-day-today .fc-daygrid-day-number { background: var(--primary); color: white; font-weight: 750; }
+.calendar-panel .fc-day-other { background-color: #fbfbfe; }
+.calendar-panel .selected-date { background-color: #f4f2fe; }
+.calendar-panel .fc-daygrid-day:hover { background-color: #f4f2fe; }
+.calendar-panel .fc-event { --fc-event-text-color: var(--task); border: 0; border-inline-start: 2px solid; border-radius: 5px; background: var(--task-bg); color: var(--task); cursor: pointer; }
+.calendar-panel .fc-event.course { --fc-event-text-color: var(--course); background: var(--course-bg); color: var(--course); }
+.calendar-panel .fc-event:hover { filter: brightness(.95); }
+.calendar-panel .fc-event-main { padding-inline: 3px; }
+.calendar-panel .fc-daygrid-event { margin-top: 3px; }
+.calendar-panel .fc-event-time { font-variant-numeric: tabular-nums; }
+.calendar-panel .fc-event-title { overflow: hidden; text-overflow: ellipsis; font-weight: 650; }
+.calendar-panel .fc-timegrid-slot { height: 25px; }
+.calendar-panel .fc-timegrid-axis-cushion, .calendar-panel .fc-timegrid-slot-label-cushion { color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 18px; padding: 13px 20px; color: var(--muted); font-size: 12px; }
+.legend span, .detail-kind { display: inline-flex; align-items: center; gap: 7px; }
+.dot { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: var(--task); }
+.course .dot { background: var(--course); }
+
+.agenda { padding: 21px; }
+.agenda h2 { margin: 0; font-size: 18px; font-weight: 750; }
+.agenda-count { margin: 7px 0 0; color: var(--muted); font-size: 12px; }
+.agenda ul { display: grid; gap: 8px; padding: 0; margin: 19px 0 0; list-style: none; }
+.agenda-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; padding: 11px 10px; border: 1px solid var(--line); border-radius: 10px; text-align: left; background: #fbfbff; }
+.agenda-item:hover { background: #f3f1ff; }
+.agenda-item strong, .agenda-item small { display: block; overflow-wrap: anywhere; }
+.agenda-item strong { font-size: 13px; }
+.agenda-item small { margin-top: 3px; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.agenda-arrow { color: var(--muted); font-size: 18px; }
+
+dialog { width: min(calc(100% - 24px), 440px); max-height: calc(100dvh - 24px); border: 1px solid var(--line); border-radius: 16px; padding: 24px; color: inherit; box-shadow: 0 24px 80px #11163640; }
+dialog::backdrop { background: #151c3f59; }
+.dialog-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 17px; }
+.dialog-header h2 { margin: 0; overflow-wrap: anywhere; font-size: 21px; }
+.close { display: grid; place-items: center; flex: 0 0 36px; width: 36px; height: 36px; border: 0; border-radius: 7px; background: #f4f3fa; font-size: 22px; }
+form, form label { display: grid; gap: 8px; }
+form { gap: 13px; }
+form label { min-width: 0; font-size: 13px; font-weight: 650; }
+form input:not([type='checkbox']), form textarea { width: 100%; min-width: 0; padding: 9px 10px; border: 1px solid #dce0ee; border-radius: 8px; color: inherit; background: #fff; font-size: 16px; font-weight: 400; }
+form textarea { resize: vertical; }
+.checkbox { display: flex; align-items: center; min-height: 33px; }
+.checkbox input { width: 17px; height: 17px; margin: 0; accent-color: var(--primary); }
+.time-fields:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.time-fields { margin: 0; border: 0; padding: 0; min-width: 0; }
+.form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 5px; }
+.form-error { margin: 0; color: #a12435; font-size: 13px; }
+.detail-kind { margin: 0; color: var(--muted); font-size: 13px; }
+.detail-fields { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 22px; margin: 18px 0 0; font-size: 14px; }
+.detail-fields dt { color: var(--muted); }
+.detail-fields dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+@media (max-width: 850px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 14px; padding-block: 16px; }
+}
+
+@media (max-width: 530px) {
+  .header-inner { min-height: 62px; }
+  .calendar-toolbar { gap: 8px; min-height: 0; padding: 12px; }
+  .calendar-toolbar h1 { flex-basis: 100%; }
+  .views { margin-left: auto; }
+  .views button, .navigation .button { min-height: 38px; }
+  .calendar-panel .fc { font-size: 11px; }
+  .calendar-panel .fc-daygrid-day-frame { min-height: 72px; }
+  .calendar-panel .fc-daygrid-day-top { padding: 3px 2px 0; }
+  .calendar-panel .fc-daygrid-day-number { min-width: 22px; height: 22px; }
+  .calendar-panel .fc-daygrid-event { margin-inline: 1px; }
+  .calendar-panel .fc-event-main { padding-inline: 2px; }
+  .calendar-panel .fc-daygrid-event .fc-event-time { display: none; }
+  .legend, .agenda { padding: 12px; }
+}
