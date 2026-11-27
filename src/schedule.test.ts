@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { completionStatus, groupWeekItems, itemFromForm } from './schedule'
+import { completionStatus, findTimeConflict, groupWeekItems, itemFromForm } from './schedule'
 import type { CalendarItem } from './schedule'
 import { changeFollowingOccurrences, expandRecurringItems } from './recurrence'
 import type { ScheduleData } from './schedule'
@@ -155,4 +155,14 @@ it('完成跟踪默认关闭，启用时仅应用当前实例的完成记录', (
   const records = { 'read:mon:2026-09-07': true as const }
   expect(items.map((item) => completionStatus(item, records))).toEqual(['已完成', '未完成'])
   expect(completionStatus({ ...items[0], trackCompletion: false }, records)).toBeUndefined()
+})
+
+it('检测实际时段部分重叠，忽略本身、相接时段和全天事项', () => {
+  const candidate: CalendarItem = { id: 'moved', title: '改期', notes: '', kind: 'course', allDay: false,
+    start: '2026-09-17T10:00', end: '2026-09-17T11:00' }
+  const adjacent = { ...candidate, id: 'adjacent', start: '2026-09-17T09:00', end: '2026-09-17T10:00' }
+  const overlapping = { ...candidate, id: 'overlap', start: '2026-09-17T10:45', end: '2026-09-17T11:45' }
+  const allDay: CalendarItem = { ...candidate, id: 'all-day', allDay: true, start: '2026-09-17' }
+  expect(findTimeConflict([candidate, adjacent, allDay], (item) => item.id === candidate.id)).toBeUndefined()
+  expect(findTimeConflict([candidate, adjacent, overlapping], (item) => item.id === candidate.id)).toEqual([candidate, overlapping])
 })

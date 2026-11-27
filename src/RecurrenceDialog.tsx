@@ -11,7 +11,7 @@ const today = () => {
 export function RecurrenceDialog({ schedule, close, save }: {
   schedule: ScheduleData
   close: () => void
-  save: (schedule: ScheduleData) => Promise<void>
+  save: (schedule: ScheduleData, sourceId?: string) => Promise<boolean>
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [kind, setKind] = useState<'semester' | 'course' | 'task'>('semester')
@@ -81,8 +81,8 @@ export function RecurrenceDialog({ schedule, close, save }: {
     setSaving(true)
     setError('')
     try {
-      await save(updated)
-      ref.current?.close()
+      if (await save(updated, kind === 'semester' ? undefined : id)) ref.current?.close()
+      else setSaving(false)
     } catch {
       setError('无法保存到本地。请重试。')
       setSaving(false)

@@ -4,12 +4,12 @@ import dayGrid from '@fullcalendar/daygrid'
 import interaction from '@fullcalendar/interaction'
 import zhCn from '@fullcalendar/core/locales/zh-cn'
 import type { CalendarItem, ScheduleData } from './schedule'
-import { completionStatus } from './schedule'
+import { completionStatus, findTimeConflict } from './schedule'
 import { localDate, sampleItems } from './samples'
 import { fullDate, ItemDetails, ItemFormDialog, itemTime } from './ItemDialog'
 import { DayList, WeekList } from './ScheduleLists'
 import { deleteScheduleItem, loadSchedule, saveCompletion, saveFollowingOccurrences, saveOccurrenceOverride, saveScheduleItem, saveScheduleRecords } from './scheduleStorage'
-import { expandRecurringItems } from './recurrence'
+import { changeFollowingOccurrences, expandRecurringItems } from './recurrence'
 import { RecurrenceDialog } from './RecurrenceDialog'
 
 const plugins = [dayGrid, interaction]
@@ -20,6 +20,15 @@ const views = [
 ] as const
 const clock = { hour: '2-digit', minute: '2-digit', hour12: false } as const
 type OpenDialog = { mode: 'details'; item: CalendarItem } | { mode: 'form'; item?: CalendarItem; following?: boolean }
+
+function approveConflict(items: CalendarItem[], changed: (item: CalendarItem) => boolean) {
+  const conflict = findTimeConflict(items, changed)
+  if (!conflict) return true
+  const [first, second] = conflict
+  return window.confirm(`时间冲突：${first.start.slice(0, 10)}「${first.title}」(${itemTime(first)})与「${second.title}」(${itemTime(second)})重叠。仍要保存吗？`)
+}
+
+const allDates = { start: '0100-01-01', end: '9999-12-31' }
 
 export function App() {
   const calendar = useRef<FullCalendar>(null)
@@ -58,16 +67,31 @@ export function App() {
   }
 
   async function saveItem(item: CalendarItem, following: boolean) {
-    const saved = following ? await saveFollowingOccurrences(item.id, item)
-      : item.id.includes(':') ? await saveOccurrenceOverride(item.id, item) : await saveScheduleItem(item)
+    if (!schedule) throw new Error('Missing schedule snapshot')
     const date = item.start.slice(0, 10)
+    const repeating = item.id.includes(':')
+    const proposed = following ? changeFollowingOccurrences(schedule, item.id, item) : repeating
+      ? { ...schedule, occurrenceOverrides: { ...schedule.occurrenceOverrides, [item.id]: item } }
+      : { ...schedule, items: [...schedule.items.filter(({ id }) => id !== item.id), item] }
+    if (following || !item.allDay) {
+      const range = following ? allDates : { start: date, end: date }
+      const slotPrefix = item.id.slice(0, item.id.lastIndexOf(':') + 1)
+      if (!approveConflict([...proposed.items, ...expandRecurringItems({ ...range, ...proposed })],
+        ({ id }) => following ? id.startsWith(slotPrefix) && id >= item.id : id === item.id)) return false
+    }
+    const saved = following ? await saveFollowingOccurrences(item.id, item)
+      : repeating ? await saveOccurrenceOverride(item.id, item) : await saveScheduleItem(item)
     setSchedule(saved)
     setSelectedDate(date)
     calendar.current?.getApi().gotoDate(date)
+    return true
   }
 
-  async function saveRules(updated: ScheduleData) {
+  async function saveRules(updated: ScheduleData, sourceId?: string) {
+    if (sourceId && !approveConflict([...updated.items, ...expandRecurringItems({ ...allDates, ...updated })],
+      ({ id }) => id.startsWith(`${sourceId}:`))) return false
     setSchedule(await saveScheduleRecords(updated))
+    return true
   }
 
   async function removeItem(item: CalendarItem, following: boolean) {

@@ -57,6 +57,18 @@ export function completionStatus(item: CalendarItem, completed?: ScheduleData['c
   if (item.trackCompletion) return completed?.[item.id] === true ? '已完成' : '未完成'
 }
 
+export function findTimeConflict(items: CalendarItem[], changed: (item: CalendarItem) => boolean) {
+  const timed = items.filter((item) => !item.allDay).sort((a, b) => a.start.localeCompare(b.start))
+  for (const [index, first] of timed.entries()) {
+    for (let next = index + 1; next < timed.length && timed[next].start < first.end; next++) {
+      const second = timed[next]
+      if (first.id === second.id) continue
+      if (changed(first)) return [first, second]
+      if (changed(second)) return [second, first]
+    }
+  }
+}
+
 const minuteTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/
 // shortcut: FullCalendar 6 offsets years 00–99, revisit when upgrading the calendar adapter.
 export const earliestTaskDate = '0100-01-01'

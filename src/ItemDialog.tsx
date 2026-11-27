@@ -33,7 +33,7 @@ export function ItemFormDialog({ date, item, following, close, save }: {
   item?: CalendarItem
   following?: boolean
   close: () => void
-  save: (item: CalendarItem) => Promise<void>
+  save: (item: CalendarItem) => Promise<boolean>
 }) {
   const [id] = useState(() => item?.id ?? `task-${crypto.getRandomValues(new Uint32Array(4)).join('-')}`)
   const [allDay, setAllDay] = useState(item?.allDay ?? false)
@@ -58,8 +58,9 @@ export function ItemFormDialog({ date, item, following, close, save }: {
     setError('')
     setSaving(true)
     try {
-      await save({ ...updated, trackCompletion: item?.id.includes(':') ? item.trackCompletion : fields.has('trackCompletion') })
-      form.closest('dialog')?.close()
+      if (await save({ ...updated, trackCompletion: item?.id.includes(':') ? item.trackCompletion : fields.has('trackCompletion') })) {
+        form.closest('dialog')?.close()
+      } else setSaving(false)
     } catch {
       setError('无法保存到本地。请重试。')
       setSaving(false)
