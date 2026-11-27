@@ -28,9 +28,10 @@ function Modal({ title, close, children, busy = false }: {
   )
 }
 
-export function ItemFormDialog({ date, item, close, save }: {
+export function ItemFormDialog({ date, item, following, close, save }: {
   date: string
   item?: CalendarItem
+  following?: boolean
   close: () => void
   save: (item: CalendarItem) => Promise<void>
 }) {
@@ -66,7 +67,7 @@ export function ItemFormDialog({ date, item, close, save }: {
   }
 
   return (
-    <Modal title={item ? `编辑${course ? '课程' : '任务'}` : '新建任务'} close={close} busy={saving}>
+    <Modal title={following ? '编辑本次及之后' : item ? `编辑${course ? '课程' : '任务'}` : '新建任务'} close={close} busy={saving}>
       <form onSubmit={submit}>
         <label>标题<input name="title" placeholder={course ? '输入课程名称' : '输入任务标题'} defaultValue={item?.title} ref={(input) => input?.setAttribute('autofocus', '')} disabled={saving} required /></label>
         <label>日期<input name="date" type="date" defaultValue={item?.start.slice(0, 10) ?? date} min={earliestTaskDate} disabled={saving} required /></label>
@@ -89,8 +90,8 @@ export function ItemFormDialog({ date, item, close, save }: {
 export function ItemDetails({ item, close, edit, remove }: {
   item: CalendarItem
   close: () => void
-  edit: () => void
-  remove: () => Promise<void>
+  edit: (following: boolean) => void
+  remove: (following: boolean) => Promise<void>
 }) {
   const date = new Date(`${item.start.slice(0, 10)}T12:00`)
   const kind = item.kind === 'course' ? '课程' : '任务'
@@ -98,12 +99,12 @@ export function ItemDetails({ item, close, edit, remove }: {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  async function deleteItem() {
+  async function deleteItem(following: boolean) {
     setBusy(true)
     try {
-      await remove()
+      await remove(following)
     } catch {
-      setError(recurring ? '跳过失败，请重试。' : '删除失败，请重试。')
+      setError(recurring && !following ? '跳过失败，请重试。' : '删除失败，请重试。')
     } finally {
       setBusy(false)
     }
@@ -119,12 +120,13 @@ export function ItemDetails({ item, close, edit, remove }: {
       </dl>
       {error && <p role="alert" className="form-error">{error}</p>}
       <div className="form-actions">
-        {(recurring || item.kind === 'task') && <button className="button" type="button" onClick={deleteItem} disabled={busy}>{recurring ? '跳过本次' : '删除任务'}</button>}
-        <button className="button primary" type="button" onClick={(event) => {
-          event.currentTarget.closest('dialog')?.close()
-          edit()
-        }} disabled={busy}>{recurring ? '仅编辑本次' : `编辑${kind}`}</button>
+        {(recurring || item.kind === 'task') && <button className="button" type="button" onClick={() => deleteItem(false)} disabled={busy}>{recurring ? '跳过本次' : '删除任务'}</button>}
+        <button className="button primary" type="button" onClick={() => edit(false)} disabled={busy}>{recurring ? '仅编辑本次' : `编辑${kind}`}</button>
       </div>
+      {recurring && <div className="form-actions">
+        <button className="button" type="button" onClick={() => deleteItem(true)} disabled={busy}>删除本次及之后</button>
+        <button className="button" type="button" onClick={() => edit(true)} disabled={busy}>编辑本次及之后</button>
+      </div>}
     </Modal>
   )
 }

@@ -1,4 +1,5 @@
 import type { CalendarItem, ScheduleData } from './schedule'
+import { changeFollowingOccurrences } from './recurrence'
 
 const databaseName = 'calendar-plan'
 const storeName = 'schedule'
@@ -100,5 +101,12 @@ export function saveOccurrenceOverride(id: string, replacement: CalendarItem | n
   return updateSchedule((saved) => {
     if (!saved) throw new Error('Missing schedule snapshot')
     return { ...saved, occurrenceOverrides: { ...saved.occurrenceOverrides, [id]: replacement } }
+  })
+}
+
+export function saveFollowingOccurrences(id: string, replacement: CalendarItem | null) {
+  return updateSchedule((saved) => {
+    if (!saved) throw new Error('Missing schedule snapshot')
+    return changeFollowingOccurrences(saved, id, replacement)
   })
 }

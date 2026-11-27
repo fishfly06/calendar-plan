@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { groupWeekItems, itemFromForm } from './schedule'
 import type { CalendarItem } from './schedule'
-import { expandRecurringItems } from './recurrence'
+import { changeFollowingOccurrences, expandRecurringItems } from './recurrence'
+import type { ScheduleData } from './schedule'
 
 const input = { title: ' 复习英语 ', date: '2026-11-27', notes: ' 第五单元 ', start: '09:05', end: '09:40' }
 
@@ -109,4 +110,36 @@ it('按原定日期应用跳过及改期，并在目标范围显示同一实例'
     ['read:monday:2026-09-21', '2026-09-21'],
     ['read:monday:2026-09-14', '2026-09-17'],
   ])
+})
+
+const semesterSchedule: ScheduleData = {
+  items: [], recurringTasks: [],
+  semesters: [{ id: 'fall', name: '秋季', weekStart: '2026-09-07', endsOn: '2026-10-31' }],
+  courses: [{ id: 'cs', semesterId: 'fall', title: '计算机', notes: '', startsOn: '2026-09-07',
+    endsOn: '2026-10-11', recurrence: 'weekly', slots: [
+      { id: 'theory', weekdays: [1], startTime: '09:00', endTime: '10:00' },
+      { id: 'lab', weekdays: [3], startTime: '14:00', endTime: '15:00', recurrence: 'even' },
+    ] }],
+}
+
+it('从原定日期起修改同一时段，保留过去实例及学期周次', () => {
+  const id = 'cs:lab:2026-09-30'
+  const moved: CalendarItem = { id, kind: 'course', title: '新实验', notes: '', allDay: false, start: '2026-10-01T16:00', end: '2026-10-01T17:00' }
+  const schedule = changeFollowingOccurrences(semesterSchedule, id, moved)
+  const items = expandRecurringItems({ ...schedule, start: '2026-09-14', end: '2026-10-11' })
+  expect(items.filter(({ id }) => id.startsWith('cs:lab:')).map(({ id, start, title }) => [id, start, title])).toEqual([
+    ['cs:lab:2026-09-16', '2026-09-16T14:00', '计算机'],
+    ['cs:lab:2026-09-30', '2026-10-01T16:00', '新实验'],
+  ])
+  expect(items.filter(({ id }) => id.startsWith('cs:theory:'))).toHaveLength(4)
+  expect(expandRecurringItems({ ...schedule, start: '2026-10-01', end: '2026-10-01' })).toMatchObject([{ id }])
+})
+
+it('从原定日期起删除同一时段及已改期的未来例外', () => {
+  const id = 'cs:lab:2026-09-30'
+  const moved: CalendarItem = { id, kind: 'course', title: '计算机', notes: '', allDay: false, start: '2026-09-15T16:00', end: '2026-09-15T17:00' }
+  const schedule = changeFollowingOccurrences({ ...semesterSchedule, occurrenceOverrides: { [id]: moved } }, id, null)
+  const items = expandRecurringItems({ ...schedule, start: '2026-09-14', end: '2026-10-11' })
+  expect(items.filter(({ id }) => id.startsWith('cs:lab:')).map(({ id }) => id)).toEqual(['cs:lab:2026-09-16'])
+  expect(items.filter(({ id }) => id.startsWith('cs:theory:'))).toHaveLength(4)
 })

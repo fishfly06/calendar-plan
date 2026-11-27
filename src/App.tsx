@@ -7,7 +7,7 @@ import type { CalendarItem, ScheduleData } from './schedule'
 import { localDate, sampleItems } from './samples'
 import { fullDate, ItemDetails, ItemFormDialog, itemTime } from './ItemDialog'
 import { DayList, WeekList } from './ScheduleLists'
-import { deleteScheduleItem, loadSchedule, saveOccurrenceOverride, saveScheduleItem, saveScheduleRecords } from './scheduleStorage'
+import { deleteScheduleItem, loadSchedule, saveFollowingOccurrences, saveOccurrenceOverride, saveScheduleItem, saveScheduleRecords } from './scheduleStorage'
 import { expandRecurringItems } from './recurrence'
 import { RecurrenceDialog } from './RecurrenceDialog'
 
@@ -18,7 +18,7 @@ const views = [
   ['dayList', '日'],
 ] as const
 const clock = { hour: '2-digit', minute: '2-digit', hour12: false } as const
-type OpenDialog = { mode: 'details'; item: CalendarItem } | { mode: 'form'; item?: CalendarItem }
+type OpenDialog = { mode: 'details'; item: CalendarItem } | { mode: 'form'; item?: CalendarItem; following?: boolean }
 
 export function App() {
   const calendar = useRef<FullCalendar>(null)
@@ -56,8 +56,9 @@ export function App() {
     setDialog({ mode: 'details', item })
   }
 
-  async function saveItem(item: CalendarItem) {
-    const saved = item.id.includes(':') ? await saveOccurrenceOverride(item.id, item) : await saveScheduleItem(item)
+  async function saveItem(item: CalendarItem, following: boolean) {
+    const saved = following ? await saveFollowingOccurrences(item.id, item)
+      : item.id.includes(':') ? await saveOccurrenceOverride(item.id, item) : await saveScheduleItem(item)
     const date = item.start.slice(0, 10)
     setSchedule(saved)
     setSelectedDate(date)
@@ -68,10 +69,12 @@ export function App() {
     setSchedule(await saveScheduleRecords(updated))
   }
 
-  async function removeItem(item: CalendarItem) {
+  async function removeItem(item: CalendarItem, following: boolean) {
     const recurring = item.id.includes(':')
-    if (!window.confirm(`${recurring ? '跳过本次' : '删除'}「${item.title}」？`)) return
-    const saved = recurring ? await saveOccurrenceOverride(item.id, null) : await deleteScheduleItem(item.id)
+    const action = following ? '删除本次及之后的' : recurring ? '跳过本次' : '删除'
+    if (!window.confirm(`${action}「${item.title}」？`)) return
+    const saved = following ? await saveFollowingOccurrences(item.id, null)
+      : recurring ? await saveOccurrenceOverride(item.id, null) : await deleteScheduleItem(item.id)
     setSchedule(saved)
     setDialog(undefined)
   }
@@ -171,13 +174,13 @@ export function App() {
       </main>
 
       {dialog?.mode === 'form' && (
-        <ItemFormDialog date={selectedDate} item={dialog.item}
-          close={() => setDialog(undefined)} save={saveItem} />
+        <ItemFormDialog date={selectedDate} item={dialog.item} following={dialog.following}
+          close={() => setDialog(undefined)} save={(item) => saveItem(item, dialog.following ?? false)} />
       )}
       {dialog?.mode === 'details' && (
         <ItemDetails item={dialog.item} close={() => setDialog(undefined)}
-          edit={() => setDialog({ mode: 'form', item: dialog.item })}
-          remove={() => removeItem(dialog.item)} />
+          edit={(following) => setDialog({ mode: 'form', item: dialog.item, following })}
+          remove={(following) => removeItem(dialog.item, following)} />
       )}
       {editingRules && schedule && <RecurrenceDialog schedule={schedule} close={() => setEditingRules(false)} save={saveRules} />}
     </>

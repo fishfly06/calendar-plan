@@ -7,7 +7,16 @@ export type CalendarItem = {
   kind: 'task' | 'course'
 } & ({ allDay: true; start: string } | { allDay: false; start: string; end: string })
 
-export type WeekdaySlot = { id: string; weekdays: number[]; startTime: string; endTime: string }
+export type WeekdaySlot = {
+  id: string
+  weekdays: number[]
+  startTime: string
+  endTime: string
+  startsOn?: string
+  endsOn?: string
+  recurrence?: Course['recurrence']
+  changes?: { from: string; replacement: CalendarItem | null }[]
+}
 
 export type Semester = { id: string; name: string; weekStart: string; endsOn: string }
 
