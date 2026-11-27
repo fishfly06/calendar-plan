@@ -71,7 +71,7 @@ async (controlPage) => {
     await page.getByRole('button', { name: '上一段' }).click()
     await week.getByRole('button', { name: /全天.*每周阅读/ }).waitFor({ timeout: 5000 })
     await week.getByRole('button', { name: /全天.*每周阅读/ }).click()
-    if (await page.getByRole('dialog').getByRole('button', { name: '编辑任务' }).count()) throw new Error('重复实例应进入例外阶段再提供编辑')
+    await page.getByRole('dialog').getByRole('button', { name: '仅编辑本次' }).waitFor()
     await context.close()
     return '2026-09-07 第一周仅显示理论课，第二周显示理论课和双周实验课，截止后实验课停止。'
   } finally {

@@ -7,7 +7,7 @@ import type { CalendarItem, ScheduleData } from './schedule'
 import { localDate, sampleItems } from './samples'
 import { fullDate, ItemDetails, ItemFormDialog, itemTime } from './ItemDialog'
 import { DayList, WeekList } from './ScheduleLists'
-import { deleteScheduleItem, loadSchedule, saveScheduleItem, saveScheduleRecords } from './scheduleStorage'
+import { deleteScheduleItem, loadSchedule, saveOccurrenceOverride, saveScheduleItem, saveScheduleRecords } from './scheduleStorage'
 import { expandRecurringItems } from './recurrence'
 import { RecurrenceDialog } from './RecurrenceDialog'
 
@@ -57,22 +57,22 @@ export function App() {
   }
 
   async function saveItem(item: CalendarItem) {
-    const saved = await saveScheduleItem(item)
+    const saved = item.id.includes(':') ? await saveOccurrenceOverride(item.id, item) : await saveScheduleItem(item)
     const date = item.start.slice(0, 10)
-    setSchedule((previous) => previous && ({ ...previous, items: saved.items }))
+    setSchedule(saved)
     setSelectedDate(date)
     calendar.current?.getApi().gotoDate(date)
   }
 
   async function saveRules(updated: ScheduleData) {
-    await saveScheduleRecords(updated)
-    setSchedule(updated)
+    setSchedule(await saveScheduleRecords(updated))
   }
 
   async function removeItem(item: CalendarItem) {
-    if (!window.confirm(`删除「${item.title}」？`)) return
-    const saved = await deleteScheduleItem(item.id)
-    setSchedule((previous) => previous && ({ ...previous, items: saved.items }))
+    const recurring = item.id.includes(':')
+    if (!window.confirm(`${recurring ? '跳过本次' : '删除'}「${item.title}」？`)) return
+    const saved = recurring ? await saveOccurrenceOverride(item.id, null) : await deleteScheduleItem(item.id)
+    setSchedule(saved)
     setDialog(undefined)
   }
 

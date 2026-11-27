@@ -94,6 +94,7 @@ export function ItemDetails({ item, close, edit, remove }: {
 }) {
   const date = new Date(`${item.start.slice(0, 10)}T12:00`)
   const kind = item.kind === 'course' ? '课程' : '任务'
+  const recurring = item.id.includes(':')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -102,7 +103,8 @@ export function ItemDetails({ item, close, edit, remove }: {
     try {
       await remove()
     } catch {
-      setError('删除失败，请重试。')
+      setError(recurring ? '跳过失败，请重试。' : '删除失败，请重试。')
+    } finally {
       setBusy(false)
     }
   }
@@ -116,13 +118,13 @@ export function ItemDetails({ item, close, edit, remove }: {
         {item.notes && <><dt>备注</dt><dd>{item.notes}</dd></>}
       </dl>
       {error && <p role="alert" className="form-error">{error}</p>}
-      {!item.id.includes(':') && <div className="form-actions">
-        {item.kind === 'task' && <button className="button" type="button" onClick={deleteItem} disabled={busy}>删除任务</button>}
+      <div className="form-actions">
+        {(recurring || item.kind === 'task') && <button className="button" type="button" onClick={deleteItem} disabled={busy}>{recurring ? '跳过本次' : '删除任务'}</button>}
         <button className="button primary" type="button" onClick={(event) => {
           event.currentTarget.closest('dialog')?.close()
           edit()
-        }} disabled={busy}>编辑{kind}</button>
-      </div>}
+        }} disabled={busy}>{recurring ? '仅编辑本次' : `编辑${kind}`}</button>
+      </div>
     </Modal>
   )
 }

@@ -37,6 +37,7 @@ export type ScheduleData = {
   semesters: Semester[]
   courses: Course[]
   recurringTasks: RecurringTask[]
+  occurrenceOverrides?: Record<string, CalendarItem | null>
 }
 
 const minuteTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/

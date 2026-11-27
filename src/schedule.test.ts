@@ -93,3 +93,20 @@ describe('任务表单转换', () => {
     expect(itemFromForm({ ...input, ...changes, allDay: false }, 'new-task')).toBe(message)
   })
 })
+
+it('按原定日期应用跳过及改期，并在目标范围显示同一实例', () => {
+  const recurringTasks = [{
+    id: 'read', title: '阅读', notes: '', startsOn: '2026-09-07', endsOn: '2026-10-01', allDay: true,
+    slots: [{ id: 'monday', weekdays: [1], startTime: '00:00', endTime: '00:00' }],
+  }]
+  const occurrenceOverrides: Record<string, CalendarItem | null> = {
+    'read:monday:2026-09-07': null,
+    'read:monday:2026-09-14': { id: 'read:monday:2026-09-14', kind: 'task', title: '阅读', notes: '', allDay: true, start: '2026-09-17' },
+  }
+  expect(expandRecurringItems({ start: '2026-09-07', end: '2026-09-16', recurringTasks, occurrenceOverrides })).toEqual([])
+  expect(expandRecurringItems({ start: '2026-09-17', end: '2026-09-21', recurringTasks, occurrenceOverrides })
+    .map(({ id, start }) => [id, start])).toEqual([
+    ['read:monday:2026-09-21', '2026-09-21'],
+    ['read:monday:2026-09-14', '2026-09-17'],
+  ])
+})

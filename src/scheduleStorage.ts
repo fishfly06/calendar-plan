@@ -1,4 +1,4 @@
-import type { CalendarItem, Course, RecurringTask, ScheduleData, Semester } from './schedule'
+import type { CalendarItem, ScheduleData } from './schedule'
 
 const databaseName = 'calendar-plan'
 const storeName = 'schedule'
@@ -51,6 +51,7 @@ async function updateSchedule(update: (data: ScheduleData | undefined) => Schedu
             semesters: 'semesters' in saved ? saved.semesters : [],
             courses: 'courses' in saved ? saved.courses : [],
             recurringTasks: 'recurringTasks' in saved ? saved.recurringTasks : [],
+            occurrenceOverrides: 'occurrenceOverrides' in saved ? saved.occurrenceOverrides : undefined,
           } : undefined
           next = update(data)
           if (next !== data || saved?.version === 1) store.put({ ...next, version }, snapshotKey)
@@ -91,5 +92,13 @@ export function deleteScheduleItem(id: string) {
 }
 
 export function saveScheduleRecords(records: Pick<ScheduleData, 'semesters' | 'courses' | 'recurringTasks'>) {
-  return updateSchedule((saved) => ({ ...saved ?? emptySchedule(), ...records }))
+  const { semesters, courses, recurringTasks } = records
+  return updateSchedule((saved) => ({ ...saved ?? emptySchedule(), semesters, courses, recurringTasks }))
+}
+
+export function saveOccurrenceOverride(id: string, replacement: CalendarItem | null) {
+  return updateSchedule((saved) => {
+    if (!saved) throw new Error('Missing schedule snapshot')
+    return { ...saved, occurrenceOverrides: { ...saved.occurrenceOverrides, [id]: replacement } }
+  })
 }

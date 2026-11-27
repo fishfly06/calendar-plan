@@ -37,6 +37,7 @@ export function expandRecurringItems({ start, end, ...data }: OccurrenceRange & 
   semesters?: Semester[]
   courses?: Course[]
   recurringTasks?: RecurringTask[]
+  occurrenceOverrides?: Record<string, CalendarItem | null>
 }) {
   const semesterById = new Map((data.semesters ?? []).map((semester) => [semester.id, semester]))
   const courses = (data.courses ?? []).flatMap((course) => {
@@ -47,5 +48,10 @@ export function expandRecurringItems({ start, end, ...data }: OccurrenceRange & 
   })
   const tasks = (data.recurringTasks ?? []).flatMap((task) => task.slots.flatMap((slot) =>
     instances(task, slot, { start, end }, task.startsOn, task.endsOn, task.startsOn, 'weekly', 'task', task.allDay)))
-  return [...courses, ...tasks]
+  const overrides = data.occurrenceOverrides ?? {}
+  const moved = Object.values(overrides).filter((item): item is CalendarItem => {
+    const date = item?.start.slice(0, 10)
+    return date !== undefined && date >= start && date <= end
+  })
+  return [...courses, ...tasks].filter(({ id }) => !Object.hasOwn(overrides, id)).concat(moved)
 }
