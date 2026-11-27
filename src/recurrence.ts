@@ -1,4 +1,5 @@
 import type { CalendarItem, Course, RecurringTask, ScheduleData, Semester, WeekdaySlot } from './schedule'
+import { isCalendarDate } from './schedule'
 
 type OccurrenceRange = { start: string; end: string }
 
@@ -84,6 +85,8 @@ export function changeFollowingOccurrences(schedule: ScheduleData, id: string, r
 
 export type ScheduleRecord = Semester | Course | RecurringTask
 
+export class ScheduleRuleError extends Error {}
+
 export function deleteCourse(schedule: ScheduleData, courseId: string): ScheduleData {
   const courses = schedule.courses.filter(({ id }) => id !== courseId)
   if (courses.length === schedule.courses.length) throw new Error('Course not found')
@@ -94,11 +97,50 @@ export function deleteCourse(schedule: ScheduleData, courseId: string): Schedule
   }
 }
 
+export function deleteSemester(schedule: ScheduleData, semesterId: string): ScheduleData {
+  if (schedule.courses.some(({ semesterId: id }) => id === semesterId)) {
+    throw new ScheduleRuleError('请先处理该学期的课程，再删除学期。')
+  }
+  const semesters = schedule.semesters.filter(({ id }) => id !== semesterId)
+  if (semesters.length === schedule.semesters.length) throw new Error('Semester not found')
+  return { ...schedule, semesters }
+}
+
+function fitsSemester(course: Course, semester: Semester) {
+  const fits = (start: string, end: string) => start >= semester.weekStart && end <= semester.endsOn && start <= end
+  return fits(course.startsOn, course.endsOn)
+    && course.slots.every((slot) => fits(slot.startsOn ?? course.startsOn, slot.endsOn ?? course.endsOn))
+}
+
+function saveSemester(schedule: ScheduleData, semester: Semester): ScheduleData {
+  if (!semester.name.trim() || !isCalendarDate(semester.weekStart) || !isCalendarDate(semester.endsOn)
+    || new Date(`${semester.weekStart}T00:00:00Z`).getUTCDay() !== 1 || semester.weekStart > semester.endsOn) {
+    throw new ScheduleRuleError('请填写学期名称和有效日期。第一周须从周一开始，结束日期须在当日或之后。')
+  }
+
+  const previous = schedule.semesters.find(({ id }) => id === semester.id)
+  if (!previous) return { ...schedule, semesters: [...schedule.semesters, semester] }
+  const courses = schedule.courses.filter(({ semesterId }) => semesterId === semester.id)
+  if (courses.some((course) => !fitsSemester(course, semester))) {
+    throw new ScheduleRuleError('现有课程或时段超出新学期范围，请先调整课程日期。')
+  }
+
+  const updated = { ...schedule, semesters: schedule.semesters.map((entry) => entry.id === semester.id ? semester : entry) }
+  if (previous.weekStart === semester.weekStart || !courses.length) return updated
+  const courseIds = new Set(courses.map(({ id }) => id))
+  const keep = ([key]: [string, unknown]) => !courseIds.has(key.split(':')[0]) || hasOccurrence(updated, key)
+  return { ...updated,
+    occurrenceOverrides: Object.fromEntries(Object.entries(schedule.occurrenceOverrides ?? {}).filter(keep)),
+    completed: Object.fromEntries(Object.entries(schedule.completed ?? {}).filter(keep)),
+  }
+}
+
 export function saveScheduleRecord(schedule: ScheduleData, record: ScheduleRecord): ScheduleData {
-  if ('weekStart' in record) return { ...schedule, semesters: [...schedule.semesters, record] }
+  if ('weekStart' in record) return saveSemester(schedule, record)
   if (!('semesterId' in record)) return { ...schedule, recurringTasks: [...schedule.recurringTasks, record] }
   const semester = schedule.semesters.find(({ id }) => id === record.semesterId)
   if (!semester) throw new Error('Course semester not found')
+  if (!fitsSemester(record, semester)) throw new ScheduleRuleError('课程及各时段的日期必须在学期范围内。')
   if (!schedule.courses.some(({ id }) => id === record.id)) return { ...schedule, courses: [...schedule.courses, record] }
   const { startsOn, endsOn, recurrence } = record
   const { weekStart } = semester

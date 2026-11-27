@@ -1,5 +1,5 @@
 import type { CalendarItem, ScheduleData } from './schedule'
-import { changeFollowingOccurrences, deleteCourse, hasOccurrence, saveScheduleRecord } from './recurrence'
+import { changeFollowingOccurrences, deleteCourse, deleteSemester, hasOccurrence, saveScheduleRecord } from './recurrence'
 import type { ScheduleRecord } from './recurrence'
 
 const databaseName = 'calendar-plan'
@@ -107,9 +107,17 @@ export function deleteScheduleCourse(id: string) {
   })
 }
 
-export function saveScheduleRecords(record: ScheduleRecord, editingCourse: boolean) {
+export function deleteScheduleSemester(id: string) {
   return updateSchedule((saved) => {
-    if (editingCourse && !saved?.courses.some(({ id }) => id === record.id)) throw new Error('Course not found')
+    if (!saved) throw new Error('Missing schedule snapshot')
+    return deleteSemester(saved, id)
+  })
+}
+
+export function saveScheduleRecords(record: ScheduleRecord, editing: boolean) {
+  return updateSchedule((saved) => {
+    const records = 'weekStart' in record ? saved?.semesters : saved?.courses
+    if (editing && !records?.some(({ id }) => id === record.id)) throw new Error('Schedule record not found')
     return saveScheduleRecord(saved ?? emptySchedule(), record)
   })
 }

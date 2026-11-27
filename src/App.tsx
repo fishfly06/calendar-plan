@@ -8,8 +8,8 @@ import { completionStatus, findTimeConflict } from './schedule'
 import { localDate, sampleItems } from './samples'
 import { fullDate, ItemDetails, ItemFormDialog, itemTime } from './ItemDialog'
 import { DayList, WeekList } from './ScheduleLists'
-import { deleteScheduleCourse, deleteScheduleItem, loadSchedule, restoreSchedule, saveCompletion, saveFollowingOccurrences, saveOccurrenceOverride, saveScheduleItem, saveScheduleRecords } from './scheduleStorage'
-import { changeFollowingOccurrences, expandRecurringItems, saveScheduleRecord } from './recurrence'
+import { deleteScheduleCourse, deleteScheduleItem, deleteScheduleSemester, loadSchedule, restoreSchedule, saveCompletion, saveFollowingOccurrences, saveOccurrenceOverride, saveScheduleItem, saveScheduleRecords } from './scheduleStorage'
+import { changeFollowingOccurrences, deleteSemester, expandRecurringItems, saveScheduleRecord } from './recurrence'
 import type { ScheduleRecord } from './recurrence'
 import { RecurrenceDialog } from './RecurrenceDialog'
 import { BackupDialog } from './BackupDialog'
@@ -92,9 +92,18 @@ export function App() {
   async function saveRules(record: ScheduleRecord) {
     if (!schedule) throw new Error('Missing schedule snapshot')
     const updated = saveScheduleRecord(schedule, record)
-    if (!('weekStart' in record) && !approveConflict([...updated.items, ...expandRecurringItems({ ...allDates, ...updated })],
-      ({ id }) => id.startsWith(`${record.id}:`))) return false
-    setSchedule(await saveScheduleRecords(record, schedule.courses.some(({ id }) => id === record.id)))
+    let editing = false
+    if ('weekStart' in record) {
+      const previous = schedule.semesters.find(({ id }) => id === record.id)
+      editing = !!previous
+      if (previous && previous.weekStart !== record.weekStart
+        && !window.confirm('修改第一周周一会重新计算课程的单双周，可能清除不再匹配的课次改期和完成记录。继续保存？')) return false
+    } else {
+      if (!approveConflict([...updated.items, ...expandRecurringItems({ ...allDates, ...updated })],
+        ({ id }) => id.startsWith(`${record.id}:`))) return false
+      editing = schedule.courses.some(({ id }) => id === record.id)
+    }
+    setSchedule(await saveScheduleRecords(record, editing))
     return true
   }
 
@@ -103,6 +112,16 @@ export function App() {
     if (!course) throw new Error('Course not found')
     if (!window.confirm(`删除整门课程「${course.title}」及其所有课次和完成记录？`)) return false
     setSchedule(await deleteScheduleCourse(id))
+    return true
+  }
+
+  async function removeSemester(id: string) {
+    if (!schedule) throw new Error('Missing schedule snapshot')
+    const semester = schedule.semesters.find((entry) => entry.id === id)
+    if (!semester) throw new Error('Semester not found')
+    deleteSemester(schedule, id)
+    if (!window.confirm(`删除空学期「${semester.name}」？`)) return false
+    setSchedule(await deleteScheduleSemester(id))
     return true
   }
 
@@ -232,7 +251,8 @@ export function App() {
           edit={(following) => setDialog({ mode: 'form', item: dialog.item, following })}
           remove={(scope) => removeItem(dialog.item, scope)} />
       )}
-      {editingRules && schedule && <RecurrenceDialog schedule={schedule} close={() => setEditingRules(false)} save={saveRules} removeCourse={removeCourse} />}
+      {editingRules && schedule && <RecurrenceDialog schedule={schedule} close={() => setEditingRules(false)}
+        save={saveRules} removeCourse={removeCourse} removeSemester={removeSemester} />}
       {showBackup && <BackupDialog close={() => setShowBackup(false)}
         read={() => loadSchedule(sampleItems(new Date()))}
         restore={async (backup) => setSchedule(await restoreSchedule(backup))} />}

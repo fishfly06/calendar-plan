@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import type { Course, RecurringTask, ScheduleData, Semester, WeekdaySlot } from './schedule'
+import type { Course, RecurringTask, ScheduleData, WeekdaySlot } from './schedule'
 import type { ScheduleRecord } from './recurrence'
+import { ScheduleRuleError } from './recurrence'
 
 const days = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
 const today = () => {
@@ -9,15 +10,17 @@ const today = () => {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 
-export function RecurrenceDialog({ schedule, close, save, removeCourse }: {
+export function RecurrenceDialog({ schedule, close, save, removeCourse, removeSemester }: {
   schedule: ScheduleData
   close: () => void
   save: (record: ScheduleRecord) => Promise<boolean>
   removeCourse: (id: string) => Promise<boolean>
+  removeSemester: (id: string) => Promise<boolean>
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [kind, setKind] = useState<'semester' | 'course' | 'task'>('semester')
   const [semesterId, setSemesterId] = useState(schedule.semesters[0]?.id ?? '')
+  const [semesterEditId, setSemesterEditId] = useState('')
   const [courseId, setCourseId] = useState('')
   const [selectedDays, setSelectedDays] = useState<number[]>([1])
   const [error, setError] = useState('')
@@ -34,12 +37,7 @@ export function RecurrenceDialog({ schedule, close, save, removeCourse }: {
     const id = `repeat-${crypto.getRandomValues(new Uint32Array(3)).join('-')}`
     let record: ScheduleRecord
     if (kind === 'semester') {
-      const semester: Semester = { id, name: value('name').trim(), weekStart: value('weekStart'), endsOn: value('endsOn') }
-      if (!semester.name || !semester.weekStart || new Date(`${semester.weekStart}T00:00:00Z`).getUTCDay() !== 1 || semester.weekStart > semester.endsOn) {
-        setError('请填写名称，并确认第一周从周一开始，且结束日期不早于周一。')
-        return
-      }
-      record = semester
+      record = { id: semesterEditId || id, name: value('name').trim(), weekStart: value('weekStart'), endsOn: value('endsOn') }
     } else {
       const existingCourse = schedule.courses.find(({ id: courseId }) => courseId === value('course'))
       const slots: WeekdaySlot[] = selectedDays.map((weekday) => ({
@@ -103,13 +101,14 @@ export function RecurrenceDialog({ schedule, close, save, removeCourse }: {
     try {
       if (await save(record)) ref.current?.close()
       else setSaving(false)
-    } catch {
-      setError('无法保存到本地。请重试。')
+    } catch (failure) {
+      setError(failure instanceof ScheduleRuleError ? failure.message : '无法保存到本地。请重试。')
       setSaving(false)
     }
   }
 
   const semester = schedule.semesters.find(({ id }) => id === semesterId)
+  const editingSemester = schedule.semesters.find(({ id }) => id === semesterEditId)
   const course = schedule.courses.find(({ id }) => id === courseId)
 
   async function deleteSelectedCourse() {
@@ -119,6 +118,18 @@ export function RecurrenceDialog({ schedule, close, save, removeCourse }: {
       if (await removeCourse(courseId)) ref.current?.close()
     } catch {
       setError('删除失败，请重试。')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function deleteSelectedSemester() {
+    setSaving(true)
+    setError('')
+    try {
+      if (await removeSemester(semesterEditId)) ref.current?.close()
+    } catch (failure) {
+      setError(failure instanceof ScheduleRuleError ? failure.message : '删除失败，请重试。')
     } finally {
       setSaving(false)
     }
@@ -143,9 +154,20 @@ export function RecurrenceDialog({ schedule, close, save, removeCourse }: {
       </div>
       <form onSubmit={submit}>
         {kind === 'semester' ? <>
-          <label>学期名称<input name="name" placeholder="2026 秋季学期" required disabled={saving} /></label>
-          <label>第一周周一<input name="weekStart" type="date" defaultValue="2026-09-07" required disabled={saving} /></label>
-          <label>学期结束日期<input name="endsOn" type="date" defaultValue="2027-01-17" required disabled={saving} /></label>
+          {schedule.semesters.length > 0 && <label>学期设置<select name="semester-setting" value={semesterEditId}
+            onChange={(event) => {
+              setSemesterEditId(event.target.value)
+              setError('')
+            }} disabled={saving}>
+            <option value="">新建学期</option>
+            {schedule.semesters.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+          </select></label>}
+          <label>学期名称<input key={semesterEditId} name="name" placeholder="2026 秋季学期"
+            defaultValue={editingSemester?.name} required disabled={saving} /></label>
+          <label>第一周周一<input key={`week-start-${semesterEditId}`} name="weekStart" type="date"
+            defaultValue={editingSemester?.weekStart ?? '2026-09-07'} required disabled={saving} /></label>
+          <label>学期结束日期<input key={`ends-on-${semesterEditId}`} name="endsOn" type="date"
+            defaultValue={editingSemester?.endsOn ?? '2027-01-17'} required disabled={saving} /></label>
         </> : <>
           {kind === 'course' && schedule.courses.length > 0 && <label>课程设置<select name="course" value={courseId} onChange={(event) => {
             const selected = schedule.courses.find(({ id }) => id === event.target.value)
@@ -198,6 +220,9 @@ export function RecurrenceDialog({ schedule, close, save, removeCourse }: {
         </div>
         {kind === 'course' && course && <div className="form-actions">
           <button className="button" type="button" disabled={saving} onClick={deleteSelectedCourse}>删除整门课程</button>
+        </div>}
+        {kind === 'semester' && editingSemester && <div className="form-actions">
+          <button className="button" type="button" disabled={saving} onClick={deleteSelectedSemester}>删除学期</button>
         </div>}
       </form>
     </dialog>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { completionStatus, findTimeConflict, groupWeekItems, itemFromForm } from './schedule'
 import type { CalendarItem } from './schedule'
-import { changeFollowingOccurrences, deleteCourse, expandRecurringItems, saveScheduleRecord } from './recurrence'
+import { changeFollowingOccurrences, deleteCourse, deleteSemester, expandRecurringItems, saveScheduleRecord } from './recurrence'
 import type { ScheduleData } from './schedule'
 
 const input = { title: ' 复习英语 ', date: '2026-11-27', notes: ' 第五单元 ', start: '09:05', end: '09:40' }
@@ -197,4 +197,32 @@ it('删除整门课时清除全部时段的例外和完成记录，保留其他�
   expect(deleteCourse(schedule, course.id)).toEqual({
     ...schedule, courses: [other], occurrenceOverrides: { [otherId]: null }, completed: { [otherId]: true },
   })
+})
+
+it('编辑学期时沿用 ID 并按调整后的周次清理失效记录', () => {
+  const [semester] = semesterSchedule.semesters
+  const labId = 'cs:lab:2026-09-16'
+  const theoryId = 'cs:theory:2026-09-14'
+  const schedule: ScheduleData = { ...semesterSchedule, occurrenceOverrides: { [labId]: null },
+    completed: { [labId]: true, [theoryId]: true } }
+  const edited = { ...semester, name: '调整后的秋季学期', weekStart: '2026-08-31' }
+  const saved = saveScheduleRecord(schedule, edited)
+  expect(saved.semesters).toEqual([edited])
+  expect(saved.courses).toEqual(schedule.courses)
+  expect(saved.occurrenceOverrides).toEqual({})
+  expect(saved.completed).toEqual({ [theoryId]: true })
+  expect(expandRecurringItems({ ...saved, start: '2026-09-07', end: '2026-09-09' }))
+    .toContainEqual(expect.objectContaining({ id: 'cs:lab:2026-09-09' }))
+})
+
+it('学期日期须覆盖课程及时段，且不能删除仍有课程的学期', () => {
+  const [semester] = semesterSchedule.semesters
+  expect(() => saveScheduleRecord(semesterSchedule, { ...semester, weekStart: '2026-09-08' })).toThrow('周一')
+  const [course] = semesterSchedule.courses
+  const schedule = { ...semesterSchedule, courses: [{ ...course, slots: [
+    { ...course.slots[0], endsOn: '2026-10-26' },
+  ] }] }
+  expect(() => saveScheduleRecord(schedule, { ...semester, endsOn: '2026-10-18' })).toThrow('时段')
+  expect(() => deleteSemester(schedule, semester.id)).toThrow('课程')
+  expect(deleteSemester({ ...schedule, courses: [] }, semester.id).semesters).toEqual([])
 })

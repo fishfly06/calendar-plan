@@ -13,6 +13,7 @@ npx --yes --package @playwright/cli playwright-cli -s=calendar-phase-one open ht
 npx --yes --package @playwright/cli playwright-cli -s=calendar-phase-one run-code --filename tests/calendar.e2e.js
 npx --yes --package @playwright/cli playwright-cli -s=calendar-phase-one run-code --filename tests/storage.e2e.js
 npx --yes --package @playwright/cli playwright-cli -s=calendar-phase-one run-code --filename tests/recurrence.e2e.js
+npx --yes --package @playwright/cli playwright-cli -s=calendar-phase-one run-code --filename tests/semester.e2e.js
 npx --yes --package @playwright/cli playwright-cli -s=calendar-phase-one run-code --filename tests/backup.e2e.js
 ```
 
@@ -25,7 +26,7 @@ npx --yes --package @playwright/cli playwright-cli -s=calendar-phase-one run-cod
 
 ## 学期与课程
 
-- 学期由用户手动创建，设置第 1 周的星期一和学期结束日期。该学期的课程统一按第 1 周的星期一计算周次。
+- 在「学期与重复」的「学期」页新建学期，或从「学期设置」选择已有学期，编辑名称、第 1 周周一和结束日期。现有课程及各时段须在修改后的日期范围内。修改第 1 周周一会重新计算单双周，并清理失效的改期、跳过及完成记录。没有课程的学期可确认后删除。
 - 课程填写课程名称和可选备注。课程可设置起止日期，结束日期默认采用学期结束日，可为提前结课的课程单独调整。
 - 一门课程可安排在一周中的多个星期几，每个时段可分别设置起止时间。
 - 课程支持「每周」「单周」「双周」。各上课时段默认沿用课程的重复规则和起止日期，也可以分别调整。
