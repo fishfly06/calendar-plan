@@ -4,10 +4,11 @@ import dayGrid from '@fullcalendar/daygrid'
 import interaction from '@fullcalendar/interaction'
 import zhCn from '@fullcalendar/core/locales/zh-cn'
 import type { CalendarItem, ScheduleData } from './schedule'
+import { completionStatus } from './schedule'
 import { localDate, sampleItems } from './samples'
 import { fullDate, ItemDetails, ItemFormDialog, itemTime } from './ItemDialog'
 import { DayList, WeekList } from './ScheduleLists'
-import { deleteScheduleItem, loadSchedule, saveFollowingOccurrences, saveOccurrenceOverride, saveScheduleItem, saveScheduleRecords } from './scheduleStorage'
+import { deleteScheduleItem, loadSchedule, saveCompletion, saveFollowingOccurrences, saveOccurrenceOverride, saveScheduleItem, saveScheduleRecords } from './scheduleStorage'
 import { expandRecurringItems } from './recurrence'
 import { RecurrenceDialog } from './RecurrenceDialog'
 
@@ -136,18 +137,21 @@ export function App() {
                 duration: { weeks: 1 },
                 content: ({ dateProfile }: { dateProfile: { currentRange: { start: Date } } }) => (
                   <WeekList start={dateProfile.currentRange.start} items={items} selectedDate={selectedDate}
-                    selectDate={setSelectedDate} showDetails={showDetails} />
+                    selectDate={setSelectedDate} showDetails={showDetails} completed={schedule?.completed} />
                 ),
               },
               dayList: {
                 duration: { days: 1 },
-                content: () => <DayList items={selectedItems} showDetails={showDetails} />,
+                content: () => <DayList items={selectedItems} showDetails={showDetails} completed={schedule?.completed} />,
               },
             }}
             eventTimeFormat={clock}
             dayMaxEvents={3}
             eventDisplay="block"
-            events={(items ?? []).map((item) => ({ ...item, classNames: [item.kind] }))}
+            events={items.map((item) => {
+              const status = completionStatus(item, schedule?.completed)
+              return { ...item, title: status ? `${item.title} · ${status}` : item.title, classNames: [item.kind] }
+            })}
             eventClick={({ event }) => {
               const item = items.find(({ id }) => id === event.id)
               if (item) showDetails(item)
@@ -164,7 +168,7 @@ export function App() {
               {selectedItems.map((item) => (
                 <li key={item.id}>
                   <button className={`agenda-item ${item.kind}`} onClick={() => showDetails(item)}>
-                    <span className="dot" /><span><strong>{item.title}</strong><small>{itemTime(item)}</small></span><span className="agenda-arrow" aria-hidden="true">›</span>
+                    <span className="dot" /><span><strong>{item.title}</strong><small>{itemTime(item)}{item.trackCompletion && ` · ${completionStatus(item, schedule?.completed)}`}</small></span><span className="agenda-arrow" aria-hidden="true">›</span>
                   </button>
                 </li>
               ))}
@@ -179,6 +183,8 @@ export function App() {
       )}
       {dialog?.mode === 'details' && (
         <ItemDetails item={dialog.item} close={() => setDialog(undefined)}
+          status={completionStatus(dialog.item, schedule?.completed)}
+          toggleCompletion={async () => setSchedule(await saveCompletion(dialog.item.id, !schedule?.completed?.[dialog.item.id]))}
           edit={(following) => setDialog({ mode: 'form', item: dialog.item, following })}
           remove={(following) => removeItem(dialog.item, following)} />
       )}

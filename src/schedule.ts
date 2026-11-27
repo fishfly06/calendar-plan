@@ -5,6 +5,7 @@ export type CalendarItem = {
   title: string
   notes: string
   kind: 'task' | 'course'
+  trackCompletion?: boolean
 } & ({ allDay: true; start: string } | { allDay: false; start: string; end: string })
 
 export type WeekdaySlot = {
@@ -29,6 +30,7 @@ export type Course = {
   endsOn: string
   recurrence: 'weekly' | 'odd' | 'even'
   slots: WeekdaySlot[]
+  trackCompletion?: boolean
 }
 
 export type RecurringTask = {
@@ -39,6 +41,7 @@ export type RecurringTask = {
   endsOn: string
   allDay: boolean
   slots: WeekdaySlot[]
+  trackCompletion?: boolean
 }
 
 export type ScheduleData = {
@@ -47,6 +50,11 @@ export type ScheduleData = {
   courses: Course[]
   recurringTasks: RecurringTask[]
   occurrenceOverrides?: Record<string, CalendarItem | null>
+  completed?: Record<string, true>
+}
+
+export function completionStatus(item: CalendarItem, completed?: ScheduleData['completed']) {
+  if (item.trackCompletion) return completed?.[item.id] === true ? '已完成' : '未完成'
 }
 
 const minuteTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/

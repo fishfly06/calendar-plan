@@ -42,7 +42,7 @@ function instances(source: Course | RecurringTask,
     return weekdays(start, end).filter((date) => occursOn(date, slot, weekStart, slot.recurrence ?? recurrence)).map((date) => {
       const actualDate = isoDate(timestamp(date) + offset)
       const item = { id: `${source.id}:${slot.id}:${date}`, title: replacement?.title ?? source.title,
-        notes: replacement?.notes ?? source.notes, kind }
+        notes: replacement?.notes ?? source.notes, kind, trackCompletion: source.trackCompletion }
       return isAllDay
         ? { ...item, allDay: true as const, start: actualDate }
         : { ...item, allDay: false as const,

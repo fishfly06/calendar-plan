@@ -58,7 +58,7 @@ export function RecurrenceDialog({ schedule, close, save }: {
         const course: Course = {
           id, semesterId: semester.id, title: value('title').trim(), notes: value('notes').trim(),
           startsOn: value('startsOn'), endsOn: value('endsOn'),
-          recurrence: value('recurrence') as Course['recurrence'], slots,
+          recurrence: value('recurrence') as Course['recurrence'], slots, trackCompletion: fields.has('trackCompletion'),
         }
         if (course.startsOn < semester.weekStart || course.endsOn > semester.endsOn || course.startsOn > course.endsOn) {
           setError('课程日期必须在学期范围内。')
@@ -68,7 +68,7 @@ export function RecurrenceDialog({ schedule, close, save }: {
       } else {
         const task: RecurringTask = {
           id, title: value('title').trim(), notes: value('notes').trim(), startsOn: value('startsOn'),
-          endsOn: value('endsOn'), allDay, slots,
+          endsOn: value('endsOn'), allDay, slots, trackCompletion: fields.has('trackCompletion'),
         }
         if (task.startsOn > task.endsOn) {
           setError('结束日期必须晚于开始日期。')
@@ -117,6 +117,7 @@ export function RecurrenceDialog({ schedule, close, save }: {
           </select></label>}
           <label>{kind === 'course' ? '课程名称' : '任务标题'}<input name="title" required disabled={saving} /></label>
           <label>备注<textarea name="notes" rows={2} disabled={saving} /></label>
+          <label className="checkbox"><input name="trackCompletion" type="checkbox" disabled={saving} />跟踪完成状态</label>
           <div className="weekday-options" aria-label="重复星期">
             {days.map((label, index) => <label className="checkbox" key={index}>
               <input type="checkbox" checked={selectedDays.includes(index + 1)} disabled={saving}

@@ -53,6 +53,7 @@ async function updateSchedule(update: (data: ScheduleData | undefined) => Schedu
             courses: 'courses' in saved ? saved.courses : [],
             recurringTasks: 'recurringTasks' in saved ? saved.recurringTasks : [],
             occurrenceOverrides: 'occurrenceOverrides' in saved ? saved.occurrenceOverrides : undefined,
+            completed: 'completed' in saved ? saved.completed : undefined,
           } : undefined
           next = update(data)
           if (next !== data || saved?.version === 1) store.put({ ...next, version }, snapshotKey)
@@ -88,7 +89,9 @@ export function deleteScheduleItem(id: string) {
     if (!data) throw new Error('Missing schedule snapshot')
     const items = data.items.filter((item) => item.id !== id)
     if (items.length === data.items.length) throw new Error('Schedule item not found')
-    return { ...data, items }
+    const completed = { ...data.completed }
+    delete completed[id]
+    return { ...data, items, completed }
   })
 }
 
@@ -108,5 +111,15 @@ export function saveFollowingOccurrences(id: string, replacement: CalendarItem |
   return updateSchedule((saved) => {
     if (!saved) throw new Error('Missing schedule snapshot')
     return changeFollowingOccurrences(saved, id, replacement)
+  })
+}
+
+export function saveCompletion(id: string, done: boolean) {
+  return updateSchedule((saved) => {
+    if (!saved) throw new Error('Missing schedule snapshot')
+    const completed = { ...saved.completed }
+    if (done) completed[id] = true
+    else delete completed[id]
+    return { ...saved, completed }
   })
 }

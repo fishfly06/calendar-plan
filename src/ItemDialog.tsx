@@ -58,7 +58,7 @@ export function ItemFormDialog({ date, item, following, close, save }: {
     setError('')
     setSaving(true)
     try {
-      await save(updated)
+      await save({ ...updated, trackCompletion: item?.id.includes(':') ? item.trackCompletion : fields.has('trackCompletion') })
       form.closest('dialog')?.close()
     } catch {
       setError('无法保存到本地。请重试。')
@@ -77,6 +77,7 @@ export function ItemFormDialog({ date, item, following, close, save }: {
           <label>结束时间<input name="end" type="time" defaultValue={timed?.end.slice(11) ?? '10:00'} required /></label>
         </fieldset>
         <label>备注<textarea name="notes" placeholder="选填" rows={3} defaultValue={item?.notes} disabled={saving} /></label>
+        {!item?.id.includes(':') && <label className="checkbox"><input name="trackCompletion" type="checkbox" defaultChecked={item?.trackCompletion} disabled={saving} />跟踪完成状态</label>}
         {error && <p role="alert" className="form-error">{error}</p>}
         <div className="form-actions">
           <button className="button" type="button" disabled={saving} onClick={(event) => event.currentTarget.closest('dialog')?.close()}>取消</button>
@@ -87,11 +88,13 @@ export function ItemFormDialog({ date, item, following, close, save }: {
   )
 }
 
-export function ItemDetails({ item, close, edit, remove }: {
+export function ItemDetails({ item, close, edit, remove, status, toggleCompletion }: {
   item: CalendarItem
   close: () => void
   edit: (following: boolean) => void
   remove: (following: boolean) => Promise<void>
+  status?: string
+  toggleCompletion: () => Promise<void>
 }) {
   const date = new Date(`${item.start.slice(0, 10)}T12:00`)
   const kind = item.kind === 'course' ? '课程' : '任务'
@@ -110,15 +113,31 @@ export function ItemDetails({ item, close, edit, remove }: {
     }
   }
 
+  async function toggle() {
+    setBusy(true)
+    setError('')
+    try {
+      await toggleCompletion()
+    } catch {
+      setError('无法保存到本地。请重试。')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <Modal title={item.title} close={close} busy={busy}>
       <p className={`detail-kind ${item.kind}`}><span className="dot" />{kind}</p>
       <dl className="detail-fields">
         <dt>日期</dt><dd>{date.getFullYear()}年{fullDate.format(date)}</dd>
         <dt>时间</dt><dd>{itemTime(item)}</dd>
+        {status && <><dt>完成状态</dt><dd>{status}</dd></>}
         {item.notes && <><dt>备注</dt><dd>{item.notes}</dd></>}
       </dl>
       {error && <p role="alert" className="form-error">{error}</p>}
+      {status && <div className="form-actions">
+        <button className="button" type="button" onClick={toggle} disabled={busy}>标记为{status === '已完成' ? '未完成' : '已完成'}</button>
+      </div>}
       <div className="form-actions">
         {(recurring || item.kind === 'task') && <button className="button" type="button" onClick={() => deleteItem(false)} disabled={busy}>{recurring ? '跳过本次' : '删除任务'}</button>}
         <button className="button primary" type="button" onClick={() => edit(false)} disabled={busy}>{recurring ? '仅编辑本次' : `编辑${kind}`}</button>

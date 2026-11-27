@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupWeekItems, itemFromForm } from './schedule'
+import { completionStatus, groupWeekItems, itemFromForm } from './schedule'
 import type { CalendarItem } from './schedule'
 import { changeFollowingOccurrences, expandRecurringItems } from './recurrence'
 import type { ScheduleData } from './schedule'
@@ -142,4 +142,17 @@ it('从原定日期起删除同一时段及已改期的未来例外', () => {
   const items = expandRecurringItems({ ...schedule, start: '2026-09-14', end: '2026-10-11' })
   expect(items.filter(({ id }) => id.startsWith('cs:lab:')).map(({ id }) => id)).toEqual(['cs:lab:2026-09-16'])
   expect(items.filter(({ id }) => id.startsWith('cs:theory:'))).toHaveLength(4)
+})
+
+it('完成跟踪默认关闭，启用时仅应用当前实例的完成记录', () => {
+  const items = expandRecurringItems({
+    start: '2026-09-07', end: '2026-09-14',
+    recurringTasks: [{
+      id: 'read', title: '阅读', notes: '', startsOn: '2026-09-07', endsOn: '2026-09-14', allDay: true,
+      trackCompletion: true, slots: [{ id: 'mon', weekdays: [1], startTime: '00:00', endTime: '00:00' }],
+    }],
+  })
+  const records = { 'read:mon:2026-09-07': true as const }
+  expect(items.map((item) => completionStatus(item, records))).toEqual(['已完成', '未完成'])
+  expect(completionStatus({ ...items[0], trackCompletion: false }, records)).toBeUndefined()
 })
