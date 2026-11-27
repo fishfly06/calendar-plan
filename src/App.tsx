@@ -1,19 +1,18 @@
 import { useRef, useState } from 'react'
 import FullCalendar from '@fullcalendar/react'
 import dayGrid from '@fullcalendar/daygrid'
-import timeGrid from '@fullcalendar/timegrid'
 import interaction from '@fullcalendar/interaction'
 import zhCn from '@fullcalendar/core/locales/zh-cn'
 import type { CalendarItem } from './schedule'
 import { localDate, sampleItems } from './samples'
 import { fullDate, ItemDetails, ItemFormDialog, itemTime } from './ItemDialog'
-import { WeekList } from './WeekList'
+import { DayList, WeekList } from './ScheduleLists'
 
-const plugins = [dayGrid, timeGrid, interaction]
+const plugins = [dayGrid, interaction]
 const views = [
   ['dayGridMonth', '月'],
   ['weekList', '周'],
-  ['timeGridDay', '日'],
+  ['dayList', '日'],
 ] as const
 const clock = { hour: '2-digit', minute: '2-digit', hour12: false } as const
 type OpenDialog = { mode: 'details'; item: CalendarItem } | { mode: 'form'; item?: CalendarItem }
@@ -25,7 +24,7 @@ export function App() {
   const [view, setView] = useState<string>(views[0][0])
   const [title, setTitle] = useState('')
   const [dialog, setDialog] = useState<OpenDialog>()
-  const isWeek = view === 'weekList'
+  const isMonth = view === 'dayGridMonth'
   const selectedItems = items.filter((item) => item.start.slice(0, 10) === selectedDate)
     .sort((first, second) => first.start.localeCompare(second.start))
 
@@ -59,7 +58,7 @@ export function App() {
         </div>
       </header>
 
-      <main className={`layout${isWeek ? ' layout-week' : ''}`}>
+      <main className={`layout${isMonth ? '' : ' layout-schedule'}`}>
         <section className="calendar-panel" aria-label="日历">
           <div className="calendar-toolbar">
             <h1>{title}</h1>
@@ -86,19 +85,22 @@ export function App() {
             dateClick={({ date }) => setSelectedDate(localDate(date))}
             dayCellClassNames={({ date }) => localDate(date) === selectedDate ? ['selected-date'] : []}
             datesSet={({ view: current }) => { setView(current.type); setTitle(current.title) }}
-            height={view === 'timeGridDay' ? 620 : 'auto'}
+            height="auto"
             fixedWeekCount={false}
             dayHeaderFormat={{ weekday: 'short' }}
-            views={{ weekList: {
-              duration: { weeks: 1 },
-              content: ({ dateProfile }: { dateProfile: { currentRange: { start: Date } } }) => (
-                <WeekList start={dateProfile.currentRange.start} items={items} selectedDate={selectedDate}
-                  selectDate={setSelectedDate} showDetails={showDetails} />
-              ),
-            } }}
-            allDayText="全天"
-            scrollTime="08:00"
-            slotLabelFormat={clock}
+            views={{
+              weekList: {
+                duration: { weeks: 1 },
+                content: ({ dateProfile }: { dateProfile: { currentRange: { start: Date } } }) => (
+                  <WeekList start={dateProfile.currentRange.start} items={items} selectedDate={selectedDate}
+                    selectDate={setSelectedDate} showDetails={showDetails} />
+                ),
+              },
+              dayList: {
+                duration: { days: 1 },
+                content: () => <DayList items={selectedItems} showDetails={showDetails} />,
+              },
+            }}
             eventTimeFormat={clock}
             dayMaxEvents={3}
             eventDisplay="block"
@@ -108,10 +110,10 @@ export function App() {
               if (item) showDetails(item)
             }}
           />
-          {!isWeek && <div className="legend"><span className="task"><i className="dot" />任务</span><span className="course"><i className="dot" />课程</span></div>}
+          {isMonth && <div className="legend"><span className="task"><i className="dot" />任务</span><span className="course"><i className="dot" />课程</span></div>}
         </section>
 
-        {!isWeek && <aside className="agenda" aria-label="当日日程" role="region">
+        {isMonth && <aside className="agenda" aria-label="当日日程" role="region">
           <h2>{fullDate.format(new Date(`${selectedDate}T12:00`))}</h2>
           <p className="agenda-count">{selectedItems.length ? `${selectedItems.length} 项日程` : '当天没有日程'}</p>
           {selectedItems.length > 0 && (
