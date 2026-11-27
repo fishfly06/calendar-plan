@@ -73,10 +73,44 @@ async (page) => {
     await dialog.getByRole('button', { name: '关闭' }).click()
     await calendar.locator('.fc-timegrid-event').getByText('复习英语', { exact: true }).click()
     await visible(dialog.getByText('第五单元', { exact: true }))
+    await dialog.getByRole('button', { name: '编辑任务' }).click()
+    assert(await dialog.getByLabel('标题').inputValue() === '复习英语', '编辑任务时应带入原标题')
+    await dialog.getByLabel('全天事项').check()
+    await dialog.getByRole('button', { name: '保存修改' }).click()
+    await visible(calendar.locator('.fc-daygrid-body').getByText('复习英语', { exact: true }))
+    assert(await calendar.locator('.fc-timegrid-event').getByText('复习英语', { exact: true }).count() === 0, '改为全天后应移出时段')
+
+    await page.getByRole('button', { name: '今天', exact: true }).click()
+    await calendar.locator('.fc-timegrid-event').getByText('数据结构', { exact: true }).click()
+    await dialog.getByRole('button', { name: '编辑课程' }).click()
+    assert(await dialog.getByLabel('开始时间').inputValue() === '09:00', '编辑课程时应带入原时段')
+    assert(await dialog.getByLabel('备注').inputValue() === '第 4 章：树与二叉树。', '编辑课程时应带入原备注')
+    await dialog.getByLabel('标题').fill('临时修改')
+    await dialog.getByRole('button', { name: '取消' }).click()
+    await visible(calendar.locator('.fc-timegrid-event').getByText('数据结构', { exact: true }))
+
+    await agenda.getByRole('button', { name: /数据结构/ }).click()
+    await dialog.getByRole('button', { name: '编辑课程' }).click()
+    await dialog.getByLabel('标题').fill('数据结构补课')
+    await dialog.getByLabel('日期', { exact: true }).fill('2026-12-02')
+    await dialog.getByLabel('开始时间').fill('09:15')
+    await dialog.getByLabel('结束时间').fill('10:45')
+    await dialog.getByLabel('备注').fill('带上上次作业')
+    await dialog.getByRole('button', { name: '保存修改' }).click()
+    await visible(calendar.locator('.fc-timegrid-event.course').getByText('数据结构补课', { exact: true }))
+    await agenda.getByRole('button', { name: /数据结构补课/ }).click()
+    await visible(dialog.getByText('09:15 – 10:45', { exact: true }))
+    await visible(dialog.getByText('带上上次作业', { exact: true }))
     await dialog.getByRole('button', { name: '关闭' }).click()
+    await page.getByRole('button', { name: '上一段' }).click()
+    assert(await calendar.getByText('数据结构', { exact: true }).count() === 0, '改期后原周不应保留课程副本')
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${width}px 下页面横向溢出`)
+
+    await page.reload()
+    await visible(calendar.getByText('数据结构', { exact: true }))
+    assert(await calendar.getByText('数据结构补课', { exact: true }).count() === 0, '原型重开后应恢复示例日程')
   }
 
   assert(errors.length === 0, errors.join('\n'))
-  return '1366px 和 375px 的月周日切换、查看详情、日期导航、全天及定时任务创建全部通过。'
+  return '1366px 和 375px 的视图切换、任务创建、任务和课程编辑及重开检查全部通过。'
 }

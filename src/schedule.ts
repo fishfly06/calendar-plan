@@ -1,4 +1,4 @@
-type TaskForm = { title: string; date: string; notes: string; start: string; end: string; allDay: boolean }
+type ItemForm = { title: string; date: string; notes: string; start: string; end: string; allDay: boolean }
 
 export type CalendarItem = {
   id: string
@@ -11,10 +11,10 @@ const minuteTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/
 // shortcut: FullCalendar 6 offsets years 00–99, revisit when upgrading the calendar adapter.
 export const earliestTaskDate = '0100-01-01'
 
-export function taskFromForm(input: TaskForm, id: string): CalendarItem | string {
+export function itemFromForm(input: ItemForm, id: string, kind: CalendarItem['kind'] = 'task'): CalendarItem | string {
   const { date, start, end } = input
   const title = input.title.trim()
-  if (!title) return '请输入任务标题。'
+  if (!title) return kind === 'course' ? '请输入课程名称。' : '请输入任务标题。'
 
   const parsed = new Date(`${date}T00:00:00Z`)
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
@@ -22,7 +22,7 @@ export function taskFromForm(input: TaskForm, id: string): CalendarItem | string
   }
   if (date < earliestTaskDate) return '请选择 0100 年或之后的日期。'
 
-  const item = { id, title, notes: input.notes.trim(), kind: 'task' } as const
+  const item = { id, title, notes: input.notes.trim(), kind }
   if (input.allDay) return { ...item, allDay: true, start: date }
   if (!minuteTime.test(start) || !minuteTime.test(end)) return '请输入有效的开始和结束时间。'
   if (end <= start) return '结束时间必须晚于开始时间。'

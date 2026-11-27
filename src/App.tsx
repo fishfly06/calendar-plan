@@ -6,7 +6,7 @@ import interaction from '@fullcalendar/interaction'
 import zhCn from '@fullcalendar/core/locales/zh-cn'
 import type { CalendarItem } from './schedule'
 import { localDate, sampleItems } from './samples'
-import { fullDate, ItemDetails, itemTime, TaskDialog } from './ItemDialog'
+import { fullDate, ItemDetails, ItemFormDialog, itemTime } from './ItemDialog'
 
 const plugins = [dayGrid, timeGrid, interaction]
 const views = [
@@ -15,6 +15,7 @@ const views = [
   ['timeGridDay', '日'],
 ] as const
 const clock = { hour: '2-digit', minute: '2-digit', hour12: false } as const
+type OpenDialog = { mode: 'details'; item: CalendarItem } | { mode: 'form'; item?: CalendarItem }
 
 export function App() {
   const calendar = useRef<FullCalendar>(null)
@@ -22,8 +23,7 @@ export function App() {
   const [items, setItems] = useState(() => sampleItems(new Date()))
   const [view, setView] = useState<string>(views[0][0])
   const [title, setTitle] = useState('')
-  const [creating, setCreating] = useState(false)
-  const [detail, setDetail] = useState<CalendarItem>()
+  const [dialog, setDialog] = useState<OpenDialog>()
   const selectedItems = items.filter((item) => item.start.slice(0, 10) === selectedDate)
     .sort((first, second) => first.start.localeCompare(second.start))
 
@@ -36,15 +36,16 @@ export function App() {
 
   function showDetails(item: CalendarItem) {
     setSelectedDate(item.start.slice(0, 10))
-    setDetail(item)
+    setDialog({ mode: 'details', item })
   }
 
-  function addItem(item: CalendarItem) {
+  function saveItem(item: CalendarItem) {
     const date = item.start.slice(0, 10)
-    setItems((previous) => [...previous, item])
+    const editing = dialog?.mode === 'form' && Boolean(dialog.item)
+    setItems((previous) => editing ? previous.map((entry) => entry.id === item.id ? item : entry) : [...previous, item])
     setSelectedDate(date)
     calendar.current?.getApi().gotoDate(date)
-    setCreating(false)
+    setDialog(undefined)
   }
 
   return (
@@ -52,7 +53,7 @@ export function App() {
       <header className="site-header">
         <div className="header-inner">
           <div className="brand"><span className="brand-mark" aria-hidden="true"><span /></span>日历计划</div>
-          <button className="button primary" onClick={() => setCreating(true)}><span aria-hidden="true">＋</span> 新建任务</button>
+          <button className="button primary" onClick={() => setDialog({ mode: 'form' })}><span aria-hidden="true">＋</span> 新建任务</button>
         </div>
       </header>
 
@@ -119,8 +120,14 @@ export function App() {
         </aside>
       </main>
 
-      {creating && <TaskDialog id={`task-${items.length}`} date={selectedDate} close={() => setCreating(false)} add={addItem} />}
-      {detail && <ItemDetails item={detail} close={() => setDetail(undefined)} />}
+      {dialog?.mode === 'form' && (
+        <ItemFormDialog id={dialog.item?.id ?? `task-${items.length}`} date={selectedDate} item={dialog.item}
+          close={() => setDialog(undefined)} save={saveItem} />
+      )}
+      {dialog?.mode === 'details' && (
+        <ItemDetails item={dialog.item} close={() => setDialog(undefined)}
+          edit={() => setDialog({ mode: 'form', item: dialog.item })} />
+      )}
     </>
   )
 }
