@@ -4,13 +4,14 @@
 
 ## 运行前端原型
 
-使用 Node.js 24，在项目目录执行 `npm ci`，再运行 `npm run dev -- --host 127.0.0.1 --port 5173 --strictPort`。服务启动后打开 [本地日历](http://127.0.0.1:5173/)。当前原型使用内存数据，刷新页面会恢复示例日程。
+使用 Node.js 24，在项目目录执行 `npm ci`，再运行 `npm run dev -- --host 127.0.0.1 --port 5173 --strictPort`。服务启动后打开 [本地日历](http://127.0.0.1:5173/)。首次打开会载入示例日程，新建和修改会保存在当前浏览器的 IndexedDB 中。重开时请使用相同的浏览器配置和站点地址。
 
 `npm test` 运行单测，`npm run build` 执行类型检查并生成 `dist/`。在 5173 端口运行开发服务时，可用以下命令复跑浏览器验收。
 
 ```powershell
 npx --yes --package @playwright/cli playwright-cli -s=calendar-phase-one open http://127.0.0.1:5173/
 npx --yes --package @playwright/cli playwright-cli -s=calendar-phase-one run-code --filename tests/calendar.e2e.js
+npx --yes --package @playwright/cli playwright-cli -s=calendar-phase-one run-code --filename tests/storage.e2e.js
 ```
 
 ## 日历与任务

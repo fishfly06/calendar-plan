@@ -1,14 +1,16 @@
-async (page) => {
+async (controlPage) => {
   const assert = (condition, message) => {
     if (!condition) throw new Error(message)
   }
   const visible = (locator) => locator.waitFor({ state: 'visible', timeout: 3000 })
   const errors = []
-  page.on('pageerror', (error) => errors.push(error.message))
-  await page.clock.setFixedTime(new Date(2026, 10, 27, 12))
+  const browser = controlPage.context().browser()
 
   for (const width of [1366, 375]) {
-    await page.setViewportSize({ width, height: 900 })
+    const context = await browser.newContext({ viewport: { width, height: 900 } })
+    const page = await context.newPage()
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.clock.setFixedTime(new Date(2026, 10, 27, 12))
     await page.goto('http://127.0.0.1:5173/')
     await visible(page.getByRole('heading', { name: '2026年11月', exact: true }))
     const calendar = page.getByRole('region', { name: '日历' })
@@ -79,6 +81,15 @@ async (page) => {
     const dateInput = dialog.getByLabel('日期', { exact: true })
     await dateInput.fill('0099-01-01')
     assert(await dateInput.evaluate((input) => input.validity.rangeUnderflow), '日期输入应拦截日历无法显示的日期')
+    await dateInput.fill('2026-11-28')
+    await dialog.getByLabel('标题').fill('提交读书报告')
+    await dialog.getByLabel('开始时间').fill('10:05')
+    await dialog.getByLabel('结束时间').fill('10:40')
+    await dialog.getByRole('button', { name: '添加任务' }).click()
+    await visible(weekList.getByRole('button', { name: /10:05.*10:40.*提交读书报告/ }))
+
+    await page.getByRole('button', { name: '新建任务' }).click()
+    await dialog.getByLabel('标题').fill('复习英语')
     await dateInput.fill('2026-12-01')
     await dialog.getByLabel('开始时间').fill('09:05')
     await dialog.getByLabel('结束时间').fill('09:04')
@@ -127,9 +138,20 @@ async (page) => {
     assert(await calendar.getByText('数据结构', { exact: true }).count() === 0, '改期后原周不应保留课程副本')
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${width}px 下页面横向溢出`)
 
-    await page.reload()
-    await visible(calendar.getByText('数据结构', { exact: true }))
-    assert(await calendar.getByText('数据结构补课', { exact: true }).count() === 0, '原型重开后应恢复示例日程')
+    await page.close()
+    const reopened = await context.newPage()
+    await reopened.clock.setFixedTime(new Date(2026, 10, 27, 12))
+    await reopened.goto('http://127.0.0.1:5173/')
+    await reopened.getByRole('button', { name: '周', exact: true }).click()
+    const reopenedWeek = reopened.getByRole('region', { name: '按天周清单' })
+    await visible(reopenedWeek.getByRole('button', { name: /全天.*全天验收事项/ }))
+    await visible(reopenedWeek.getByRole('button', { name: /10:05.*10:40.*提交读书报告/ }))
+    assert(await reopenedWeek.getByText('数据结构', { exact: true }).count() === 0, '重开后旧日期不应恢复课程副本')
+    await reopened.getByRole('button', { name: '下一段' }).click()
+    await visible(reopenedWeek.getByRole('button', { name: /09:15.*10:45.*数据结构补课.*课程/ }))
+    await reopenedWeek.getByRole('button', { name: /全天.*复习英语/ }).click()
+    await visible(reopened.getByRole('dialog').getByText('第五单元', { exact: true }))
+    await context.close()
   }
 
   assert(errors.length === 0, errors.join('\n'))

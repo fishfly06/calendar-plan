@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import FullCalendar from '@fullcalendar/react'
 import dayGrid from '@fullcalendar/daygrid'
 import interaction from '@fullcalendar/interaction'
@@ -7,6 +7,7 @@ import type { CalendarItem } from './schedule'
 import { localDate, sampleItems } from './samples'
 import { fullDate, ItemDetails, ItemFormDialog, itemTime } from './ItemDialog'
 import { DayList, WeekList } from './ScheduleLists'
+import { loadSchedule, saveScheduleItem } from './scheduleStorage'
 
 const plugins = [dayGrid, interaction]
 const views = [
@@ -20,13 +21,23 @@ type OpenDialog = { mode: 'details'; item: CalendarItem } | { mode: 'form'; item
 export function App() {
   const calendar = useRef<FullCalendar>(null)
   const [selectedDate, setSelectedDate] = useState(() => localDate(new Date()))
-  const [items, setItems] = useState(() => sampleItems(new Date()))
+  const [items, setItems] = useState<CalendarItem[]>()
+  const [loadFailed, setLoadFailed] = useState(false)
   const [view, setView] = useState<string>(views[0][0])
   const [title, setTitle] = useState('')
   const [dialog, setDialog] = useState<OpenDialog>()
   const isMonth = view === 'dayGridMonth'
-  const selectedItems = items.filter((item) => item.start.slice(0, 10) === selectedDate)
-    .sort((first, second) => first.start.localeCompare(second.start))
+  const selectedItems = items?.filter((item) => item.start.slice(0, 10) === selectedDate)
+    .sort((first, second) => first.start.localeCompare(second.start)) ?? []
+
+  useEffect(() => {
+    let active = true
+    loadSchedule(sampleItems(new Date())).then(
+      (saved) => { if (active) setItems(saved) },
+      () => { if (active) setLoadFailed(true) },
+    )
+    return () => { active = false }
+  }, [])
 
   function navigate(direction: 'prev' | 'next' | 'today') {
     const api = calendar.current?.getApi()
@@ -40,13 +51,12 @@ export function App() {
     setDialog({ mode: 'details', item })
   }
 
-  function saveItem(item: CalendarItem) {
+  async function saveItem(item: CalendarItem) {
+    const saved = await saveScheduleItem(item)
     const date = item.start.slice(0, 10)
-    const editing = dialog?.mode === 'form' && Boolean(dialog.item)
-    setItems((previous) => editing ? previous.map((entry) => entry.id === item.id ? item : entry) : [...previous, item])
+    setItems(saved)
     setSelectedDate(date)
     calendar.current?.getApi().gotoDate(date)
-    setDialog(undefined)
   }
 
   return (
@@ -54,12 +64,18 @@ export function App() {
       <header className="site-header">
         <div className="header-inner">
           <div className="brand"><span className="brand-mark" aria-hidden="true"><span /></span>日历计划</div>
-          <button className="button primary" onClick={() => setDialog({ mode: 'form' })}><span aria-hidden="true">＋</span> 新建任务</button>
+          <button className="button primary" disabled={!items} onClick={() => setDialog({ mode: 'form' })}><span aria-hidden="true">＋</span> 新建任务</button>
         </div>
       </header>
 
       <main className={`layout${isMonth ? '' : ' layout-schedule'}`}>
-        <section className="calendar-panel" aria-label="日历">
+        {!items ? (
+          <div className="storage-status">
+            {loadFailed ? <><p role="alert">无法读取本地日程。</p><button className="button" onClick={() => location.reload()}>重新加载</button></>
+              : <p role="status">正在读取日程…</p>}
+          </div>
+        ) : null}
+        {items && <section className="calendar-panel" aria-label="日历">
           <div className="calendar-toolbar">
             <h1>{title}</h1>
             <div className="navigation" aria-label="日期导航">
@@ -111,9 +127,9 @@ export function App() {
             }}
           />
           {isMonth && <div className="legend"><span className="task"><i className="dot" />任务</span><span className="course"><i className="dot" />课程</span></div>}
-        </section>
+        </section>}
 
-        {isMonth && <aside className="agenda" aria-label="当日日程" role="region">
+        {items && isMonth && <aside className="agenda" aria-label="当日日程" role="region">
           <h2>{fullDate.format(new Date(`${selectedDate}T12:00`))}</h2>
           <p className="agenda-count">{selectedItems.length ? `${selectedItems.length} 项日程` : '当天没有日程'}</p>
           {selectedItems.length > 0 && (
@@ -131,7 +147,7 @@ export function App() {
       </main>
 
       {dialog?.mode === 'form' && (
-        <ItemFormDialog id={dialog.item?.id ?? `task-${items.length}`} date={selectedDate} item={dialog.item}
+        <ItemFormDialog date={selectedDate} item={dialog.item}
           close={() => setDialog(undefined)} save={saveItem} />
       )}
       {dialog?.mode === 'details' && (
