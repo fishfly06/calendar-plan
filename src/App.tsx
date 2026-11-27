@@ -8,7 +8,7 @@ import { completionStatus, findTimeConflict } from './schedule'
 import { localDate, sampleItems } from './samples'
 import { fullDate, ItemDetails, ItemFormDialog, itemTime } from './ItemDialog'
 import { DayList, WeekList } from './ScheduleLists'
-import { deleteScheduleItem, loadSchedule, restoreSchedule, saveCompletion, saveFollowingOccurrences, saveOccurrenceOverride, saveScheduleItem, saveScheduleRecords } from './scheduleStorage'
+import { deleteScheduleCourse, deleteScheduleItem, loadSchedule, restoreSchedule, saveCompletion, saveFollowingOccurrences, saveOccurrenceOverride, saveScheduleItem, saveScheduleRecords } from './scheduleStorage'
 import { changeFollowingOccurrences, expandRecurringItems, saveScheduleRecord } from './recurrence'
 import type { ScheduleRecord } from './recurrence'
 import { RecurrenceDialog } from './RecurrenceDialog'
@@ -94,13 +94,26 @@ export function App() {
     const updated = saveScheduleRecord(schedule, record)
     if (!('weekStart' in record) && !approveConflict([...updated.items, ...expandRecurringItems({ ...allDates, ...updated })],
       ({ id }) => id.startsWith(`${record.id}:`))) return false
-    setSchedule(await saveScheduleRecords(record))
+    setSchedule(await saveScheduleRecords(record, schedule.courses.some(({ id }) => id === record.id)))
     return true
   }
 
-  async function removeItem(item: CalendarItem, following: boolean) {
+  async function removeCourse(id: string) {
+    const course = schedule?.courses.find((entry) => entry.id === id)
+    if (!course) throw new Error('Course not found')
+    if (!window.confirm(`删除整门课程「${course.title}」及其所有课次和完成记录？`)) return false
+    setSchedule(await deleteScheduleCourse(id))
+    return true
+  }
+
+  async function removeItem(item: CalendarItem, scope: 'single' | 'following' | 'course') {
+    if (scope === 'course') {
+      if (await removeCourse(item.id.split(':')[0])) setDialog(undefined)
+      return
+    }
+    const following = scope === 'following'
     const recurring = item.id.includes(':')
-    const action = following ? '删除本次及之后的' : recurring ? '跳过本次' : '删除'
+    const action = following ? '删除本次及之后的' : item.kind === 'course' ? '删除本次' : recurring ? '跳过本次' : '删除'
     if (!window.confirm(`${action}「${item.title}」？`)) return
     const saved = following ? await saveFollowingOccurrences(item.id, null)
       : recurring ? await saveOccurrenceOverride(item.id, null) : await deleteScheduleItem(item.id)
@@ -217,9 +230,9 @@ export function App() {
           status={completionStatus(dialog.item, schedule?.completed)}
           toggleCompletion={async () => setSchedule(await saveCompletion(dialog.item.id, !schedule?.completed?.[dialog.item.id]))}
           edit={(following) => setDialog({ mode: 'form', item: dialog.item, following })}
-          remove={(following) => removeItem(dialog.item, following)} />
+          remove={(scope) => removeItem(dialog.item, scope)} />
       )}
-      {editingRules && schedule && <RecurrenceDialog schedule={schedule} close={() => setEditingRules(false)} save={saveRules} />}
+      {editingRules && schedule && <RecurrenceDialog schedule={schedule} close={() => setEditingRules(false)} save={saveRules} removeCourse={removeCourse} />}
       {showBackup && <BackupDialog close={() => setShowBackup(false)}
         read={() => loadSchedule(sampleItems(new Date()))}
         restore={async (backup) => setSchedule(await restoreSchedule(backup))} />}

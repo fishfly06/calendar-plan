@@ -11,7 +11,7 @@ async (controlPage) => {
     const page = await context.newPage()
     page.on('pageerror', (error) => errors.push(error.message))
     await page.clock.setFixedTime(new Date(2026, 10, 27, 12))
-    await page.goto('http://127.0.0.1:5173/')
+    await page.goto(new URL('/', controlPage.url()).href)
     await visible(page.getByRole('heading', { name: '2026年11月', exact: true }))
     const calendar = page.getByRole('region', { name: '日历' })
     const agenda = page.getByRole('region', { name: '当日日程' })
@@ -141,7 +141,7 @@ async (controlPage) => {
     await page.close()
     const reopened = await context.newPage()
     await reopened.clock.setFixedTime(new Date(2026, 10, 27, 12))
-    await reopened.goto('http://127.0.0.1:5173/')
+    await reopened.goto(new URL('/', controlPage.url()).href)
     await reopened.getByRole('button', { name: '周', exact: true }).click()
     const reopenedWeek = reopened.getByRole('region', { name: '按天周清单' })
     await visible(reopenedWeek.getByRole('button', { name: /全天.*全天验收事项/ }))
@@ -163,9 +163,27 @@ async (controlPage) => {
     await reopened.reload()
     await reopened.getByRole('button', { name: '周', exact: true }).click()
     assert(await reopened.getByRole('region', { name: '按天周清单' }).getByText('全天验收事项', { exact: true }).count() === 0, '删除的任务重开后不应恢复')
+
+    await reopened.getByRole('button', { name: '下一段' }).click()
+    const movedCourse = reopenedWeek.getByRole('button', { name: /09:15.*10:45.*数据结构补课.*课程/ })
+    await movedCourse.click()
+    const deleteCourse = deleteDialog.getByRole('button', { name: '删除本次', exact: true })
+    await visible(deleteCourse)
+    reopened.once('dialog', (confirmation) => confirmation.dismiss())
+    await deleteCourse.click()
+    await visible(deleteCourse)
+    reopened.once('dialog', (confirmation) => confirmation.accept())
+    await deleteCourse.click()
+    await deleteDialog.waitFor({ state: 'hidden' })
+    assert(await movedCourse.count() === 0, '删除后周清单应移除课程')
+    await reopened.reload()
+    await reopened.getByRole('button', { name: '周', exact: true }).click()
+    await reopened.getByRole('button', { name: '下一段' }).click()
+    await visible(reopenedWeek.getByRole('button', { name: /全天.*复习英语/ }))
+    assert(await movedCourse.count() === 0, '删除的课程重开后不应恢复')
     await context.close()
   }
 
   assert(errors.length === 0, errors.join('\n'))
-  return '1366px 和 375px 的视图切换、任务创建、任务和课程编辑及重开检查全部通过。'
+  return '1366px 和 375px 的视图切换、任务创建、任务和课程编辑及删除后重开检查全部通过。'
 }

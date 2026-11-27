@@ -9,10 +9,11 @@ const today = () => {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 
-export function RecurrenceDialog({ schedule, close, save }: {
+export function RecurrenceDialog({ schedule, close, save, removeCourse }: {
   schedule: ScheduleData
   close: () => void
   save: (record: ScheduleRecord) => Promise<boolean>
+  removeCourse: (id: string) => Promise<boolean>
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [kind, setKind] = useState<'semester' | 'course' | 'task'>('semester')
@@ -111,6 +112,18 @@ export function RecurrenceDialog({ schedule, close, save }: {
   const semester = schedule.semesters.find(({ id }) => id === semesterId)
   const course = schedule.courses.find(({ id }) => id === courseId)
 
+  async function deleteSelectedCourse() {
+    setSaving(true)
+    setError('')
+    try {
+      if (await removeCourse(courseId)) ref.current?.close()
+    } catch {
+      setError('删除失败，请重试。')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   return (
     <dialog ref={ref} aria-labelledby="repeat-title" onClose={close} onCancel={(event) => { if (saving) event.preventDefault() }}>
       <div className="dialog-header">
@@ -183,6 +196,9 @@ export function RecurrenceDialog({ schedule, close, save }: {
           <button className="button" type="button" disabled={saving} onClick={() => ref.current?.close()}>取消</button>
           <button className="button primary" type="submit" disabled={saving}>{saving ? '保存中…' : '保存安排'}</button>
         </div>
+        {kind === 'course' && course && <div className="form-actions">
+          <button className="button" type="button" disabled={saving} onClick={deleteSelectedCourse}>删除整门课程</button>
+        </div>}
       </form>
     </dialog>
   )

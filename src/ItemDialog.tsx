@@ -93,7 +93,7 @@ export function ItemDetails({ item, close, edit, remove, status, toggleCompletio
   item: CalendarItem
   close: () => void
   edit: (following: boolean) => void
-  remove: (following: boolean) => Promise<void>
+  remove: (scope: 'single' | 'following' | 'course') => Promise<void>
   status?: string
   toggleCompletion: () => Promise<void>
 }) {
@@ -103,12 +103,13 @@ export function ItemDetails({ item, close, edit, remove, status, toggleCompletio
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  async function deleteItem(following: boolean) {
+  async function deleteItem(scope: Parameters<typeof remove>[0]) {
     setBusy(true)
+    setError('')
     try {
-      await remove(following)
+      await remove(scope)
     } catch {
-      setError(recurring && !following ? '跳过失败，请重试。' : '删除失败，请重试。')
+      setError(recurring && item.kind === 'task' && scope === 'single' ? '跳过失败，请重试。' : '删除失败，请重试。')
     } finally {
       setBusy(false)
     }
@@ -140,12 +141,15 @@ export function ItemDetails({ item, close, edit, remove, status, toggleCompletio
         <button className="button" type="button" onClick={toggle} disabled={busy}>标记为{status === '已完成' ? '未完成' : '已完成'}</button>
       </div>}
       <div className="form-actions">
-        {(recurring || item.kind === 'task') && <button className="button" type="button" onClick={() => deleteItem(false)} disabled={busy}>{recurring ? '跳过本次' : '删除任务'}</button>}
+        <button className="button" type="button" onClick={() => deleteItem('single')} disabled={busy}>{item.kind === 'course' ? '删除本次' : recurring ? '跳过本次' : '删除任务'}</button>
         <button className="button primary" type="button" onClick={() => edit(false)} disabled={busy}>{recurring ? '仅编辑本次' : `编辑${kind}`}</button>
       </div>
       {recurring && <div className="form-actions">
-        <button className="button" type="button" onClick={() => deleteItem(true)} disabled={busy}>删除本次及之后</button>
+        <button className="button" type="button" onClick={() => deleteItem('following')} disabled={busy}>删除本次及之后</button>
         <button className="button" type="button" onClick={() => edit(true)} disabled={busy}>编辑本次及之后</button>
+      </div>}
+      {recurring && item.kind === 'course' && <div className="form-actions">
+        <button className="button" type="button" onClick={() => deleteItem('course')} disabled={busy}>删除整门课程</button>
       </div>}
     </Modal>
   )

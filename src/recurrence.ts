@@ -84,6 +84,16 @@ export function changeFollowingOccurrences(schedule: ScheduleData, id: string, r
 
 export type ScheduleRecord = Semester | Course | RecurringTask
 
+export function deleteCourse(schedule: ScheduleData, courseId: string): ScheduleData {
+  const courses = schedule.courses.filter(({ id }) => id !== courseId)
+  if (courses.length === schedule.courses.length) throw new Error('Course not found')
+  const keep = ([key]: [string, unknown]) => !key.startsWith(`${courseId}:`)
+  return { ...schedule, courses,
+    occurrenceOverrides: Object.fromEntries(Object.entries(schedule.occurrenceOverrides ?? {}).filter(keep)),
+    completed: Object.fromEntries(Object.entries(schedule.completed ?? {}).filter(keep)),
+  }
+}
+
 export function saveScheduleRecord(schedule: ScheduleData, record: ScheduleRecord): ScheduleData {
   if ('weekStart' in record) return { ...schedule, semesters: [...schedule.semesters, record] }
   if (!('semesterId' in record)) return { ...schedule, recurringTasks: [...schedule.recurringTasks, record] }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { completionStatus, findTimeConflict, groupWeekItems, itemFromForm } from './schedule'
 import type { CalendarItem } from './schedule'
-import { changeFollowingOccurrences, expandRecurringItems, saveScheduleRecord } from './recurrence'
+import { changeFollowingOccurrences, deleteCourse, expandRecurringItems, saveScheduleRecord } from './recurrence'
 import type { ScheduleData } from './schedule'
 
 const input = { title: ' 复习英语 ', date: '2026-11-27', notes: ' 第五单元 ', start: '09:05', end: '09:40' }
@@ -181,4 +181,20 @@ it('更新整门课时保留仍有效的例外和完成记录，清除已移除�
   expect(updated.completed).toEqual({ [theoryId]: true })
   expect(expandRecurringItems({ ...updated, start: '2026-09-14', end: '2026-09-21' }))
     .toMatchObject([{ id: 'cs:theory:2026-09-21', title: '计算机基础' }])
+})
+
+it('删除整门课时清除全部时段的例外和完成记录，保留其他日程', () => {
+  const labId = 'cs:lab:2026-09-16'
+  const theoryId = 'cs:theory:2026-09-14'
+  const otherId = 'cs-extra:theory:2026-09-14'
+  const [course] = semesterSchedule.courses
+  const other = { ...course, id: 'cs-extra' }
+  const schedule: ScheduleData = {
+    ...semesterSchedule, courses: [course, other],
+    occurrenceOverrides: { [labId]: null, [otherId]: null },
+    completed: { [labId]: true, [theoryId]: true, [otherId]: true },
+  }
+  expect(deleteCourse(schedule, course.id)).toEqual({
+    ...schedule, courses: [other], occurrenceOverrides: { [otherId]: null }, completed: { [otherId]: true },
+  })
 })
