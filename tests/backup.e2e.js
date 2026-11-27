@@ -1,9 +1,9 @@
 async (controlPage) => {
-  const context = await controlPage.context().browser().newContext({ viewport: { width: 320, height: 760 } })
+  const context = await controlPage.context().browser().newContext({ viewport: controlPage.viewportSize() })
   async function openCalendar() {
     const page = await context.newPage()
     await page.clock.setFixedTime(new Date(2026, 10, 27, 12))
-    await page.goto(new URL('/', controlPage.url()).href)
+    await page.goto(controlPage.url())
     return page
   }
   try {
@@ -133,7 +133,7 @@ async (controlPage) => {
     await page.close()
     page = await openCalendar()
     if (!(await exportFile()).equals(backup)) throw new Error('重开后快照应与原备份一致')
-    return '320px 窄屏完成导出与恢复，重开后数据一致，无效文件、取消和写入中止均保留原快照。'
+    return '导出与恢复后数据一致，无效文件、取消和写入中止均保留原快照。'
   } finally {
     await context.close()
   }

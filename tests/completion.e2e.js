@@ -1,9 +1,9 @@
 async (controlPage) => {
-  const context = await controlPage.context().browser().newContext()
+  const context = await controlPage.context().browser().newContext({ viewport: controlPage.viewportSize() })
   async function openCalendar() {
     const page = await context.newPage()
     await page.clock.setFixedTime(new Date(2026, 10, 27, 12))
-    await page.goto('http://127.0.0.1:5173/')
+    await page.goto(controlPage.url())
     return page
   }
   try {

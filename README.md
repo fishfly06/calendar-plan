@@ -6,15 +6,23 @@
 
 使用 Node.js 24，在项目目录执行 `npm ci`，再运行 `npm run dev -- --host 127.0.0.1 --port 5173 --strictPort`。服务启动后打开 [本地日历](http://127.0.0.1:5173/)。首次打开会载入示例日程，新建和修改会保存在当前浏览器的 IndexedDB 中。重开时请使用相同的浏览器配置和站点地址。
 
-`npm test` 运行单测，`npm run build` 执行类型检查并生成 `dist/`。在 5173 端口运行开发服务时，可用以下命令复跑浏览器验收。
+`npm test` 运行单测。`npm run build` 执行类型检查并生成 `dist/`，将该目录的内容部署到固定静态站点。浏览器按站点来源保存日程。换到新域名、协议或端口时，可先在原地址导出 JSON，再到新地址恢复。
+
+下面以 4173 端口预览生产构建并运行整套浏览器验收。上线后，将 `open` 的地址替换为发布地址即可复跑。
 
 ```powershell
-npx --yes --package @playwright/cli playwright-cli -s=calendar-phase-one open http://127.0.0.1:5173/
-npx --yes --package @playwright/cli playwright-cli -s=calendar-phase-one run-code --filename tests/calendar.e2e.js
-npx --yes --package @playwright/cli playwright-cli -s=calendar-phase-one run-code --filename tests/storage.e2e.js
-npx --yes --package @playwright/cli playwright-cli -s=calendar-phase-one run-code --filename tests/recurrence.e2e.js
-npx --yes --package @playwright/cli playwright-cli -s=calendar-phase-one run-code --filename tests/semester.e2e.js
-npx --yes --package @playwright/cli playwright-cli -s=calendar-phase-one run-code --filename tests/backup.e2e.js
+node ./node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4173 --strictPort
+```
+
+另开一个 PowerShell 窗口，在项目目录运行以下命令。手机宽度的测试可将 `resize` 的尺寸改为 `390 844` 后重跑。
+
+```powershell
+npx --yes --package @playwright/cli playwright-cli -s=calendar-release open http://127.0.0.1:4173/ --browser=msedge
+npx --yes --package @playwright/cli playwright-cli -s=calendar-release resize 1366 900
+foreach ($case in Get-ChildItem tests -Filter '*.e2e.js') {
+  npx --yes --package @playwright/cli playwright-cli -s=calendar-release run-code --filename $case.FullName
+  if ($LASTEXITCODE -ne 0) { break }
+}
 ```
 
 ## 日历与任务

@@ -1,11 +1,11 @@
 async (controlPage) => {
-  const context = await controlPage.context().browser().newContext()
+  const context = await controlPage.context().browser().newContext({ viewport: controlPage.viewportSize() })
   const page = await context.newPage()
   const button = (name) => page.getByRole('button', { name, exact: true })
   const dialog = page.getByRole('dialog')
   try {
     await page.clock.setFixedTime(new Date(2026, 10, 27, 12))
-    await page.goto('http://127.0.0.1:5173/')
+    await page.goto(controlPage.url())
     await button('学期与重复').click()
     await dialog.getByLabel('学期名称').fill('秋季学期')
     await button('保存安排').click()

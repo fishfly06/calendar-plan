@@ -1,11 +1,11 @@
 async (controlPage) => {
-  const context = await controlPage.context().browser().newContext({ viewport: { width: 1366, height: 900 } })
+  const context = await controlPage.context().browser().newContext({ viewport: controlPage.viewportSize() })
   const page = await context.newPage()
   const pageErrors = []
   page.on('pageerror', (error) => pageErrors.push(error.message))
   try {
     await page.clock.setFixedTime(new Date(2026, 10, 27, 12))
-    await page.goto('http://127.0.0.1:5173/')
+    await page.goto(controlPage.url())
     await page.getByRole('button', { name: '学期与重复' }).click()
     let dialog = page.getByRole('dialog')
     await dialog.getByLabel('学期名称').fill('2026 秋季学期')
@@ -56,6 +56,19 @@ async (controlPage) => {
     await page.getByRole('button', { name: '下一段' }).click()
     await week.getByRole('button', { name: /09:00.*10:35.*理论课/ }).waitFor({ timeout: 5000 })
     await week.getByRole('button', { name: /14:00.*15:35.*实验课/ }).waitFor({ timeout: 5000 })
+    await week.getByRole('button', { name: /理论课/ }).click()
+    page.once('dialog', (prompt) => prompt.accept())
+    await dialog.getByRole('button', { name: '删除本次', exact: true }).click()
+    await dialog.waitFor({ state: 'hidden' })
+    if (await week.getByText('理论课', { exact: true }).count()) throw new Error('本次理论课应从周清单移除')
+    const labOn = (date) => week.locator(`.week-day:has(time[datetime="${date}"])`).getByRole('button', { name: /实验课/ })
+    await labOn('2026-09-16').click()
+    await dialog.getByRole('button', { name: '仅编辑本次' }).click()
+    await dialog.getByLabel('日期', { exact: true }).fill('2026-09-17')
+    await dialog.getByRole('button', { name: '保存修改' }).click()
+    await dialog.waitFor({ state: 'hidden' })
+    await labOn('2026-09-17').waitFor({ timeout: 5000 })
+    if (await labOn('2026-09-16').count()) throw new Error('改期后仍显示在周三')
     await page.getByRole('button', { name: '下一段' }).click()
     if (await week.getByText('实验课', { exact: true }).count()) throw new Error('课程独立结束日期后应停止出现')
     await page.getByRole('button', { name: '学期与重复' }).click()
@@ -74,7 +87,7 @@ async (controlPage) => {
     await week.getByRole('button', { name: /全天.*每周阅读/ }).click()
     await page.getByRole('dialog').getByRole('button', { name: '仅编辑本次' }).waitFor()
     await context.close()
-    return '2026-09-07 第一周仅显示理论课，第二周显示理论课和双周实验课，截止后实验课停止。'
+    return '单双周、独立结课、跳过理论课和实验课改到周四均通过。'
   } finally {
     await context.close()
   }

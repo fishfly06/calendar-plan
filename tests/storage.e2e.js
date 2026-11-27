@@ -1,7 +1,7 @@
 async (controlPage) => {
-  const legacyContext = await controlPage.context().browser().newContext()
+  const legacyContext = await controlPage.context().browser().newContext({ viewport: controlPage.viewportSize() })
   const legacyPage = await legacyContext.newPage()
-  await legacyPage.goto('http://127.0.0.1:5173/')
+  await legacyPage.goto(controlPage.url())
   await legacyPage.evaluate(() => new Promise((resolve, reject) => {
     const request = indexedDB.open('calendar-plan', 2)
     request.onerror = () => reject(request.error)
@@ -24,14 +24,14 @@ async (controlPage) => {
   if (migrated.version !== 2 || migrated.items[0].id !== 'legacy-task' || !Array.isArray(migrated.courses)) throw new Error('升级应保留旧事项并扩展新记录字段 ' + JSON.stringify(migrated))
   await legacyContext.close()
 
-  const context = await controlPage.context().browser().newContext()
+  const context = await controlPage.context().browser().newContext({ viewport: controlPage.viewportSize() })
   const firstTab = await context.newPage()
   const secondTab = await context.newPage()
   const tabs = [firstTab, secondTab]
   try {
     await Promise.all(tabs.map(async (tab) => {
       await tab.clock.setFixedTime(new Date(2026, 10, 27, 12))
-      await tab.goto('http://127.0.0.1:5173/')
+      await tab.goto(controlPage.url())
       await tab.getByRole('button', { name: '新建任务' }).click()
     }))
 
