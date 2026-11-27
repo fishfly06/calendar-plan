@@ -69,6 +69,23 @@ button { color: inherit; cursor: pointer; }
 .dot { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: var(--task); }
 .course .dot { background: var(--course); }
 
+.layout-week { grid-template-columns: minmax(0, 1fr); }
+.week-list { margin: 0 20px 20px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; }
+.week-day { display: grid; grid-template-columns: 90px minmax(0, 1fr); align-items: start; gap: 12px; padding: 8px 12px; }
+.week-day + .week-day { border-top: 1px solid var(--line); }
+.week-date { display: flex; align-items: center; justify-content: flex-start; gap: 5px; width: 100%; min-height: 44px; padding: 6px 8px; background: transparent; border: 0; border-radius: 7px; white-space: nowrap; }
+.week-date time { font-weight: 700; font-variant-numeric: tabular-nums; }
+.week-date span, .week-time, .week-empty { color: var(--muted); font-size: 12px; }
+.week-date[aria-pressed='true'] { background: #e9f1fe; color: #1756a9; }
+.week-items { margin: 0; padding: 0; list-style: none; }
+.week-item { display: grid; grid-template-columns: 115px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 5px 8px; border: 0; border-radius: 6px; background: transparent; text-align: left; }
+.week-item:hover, .week-date:hover:not([aria-pressed='true']) { background: #f7f8fc; }
+.week-item strong { overflow-wrap: anywhere; }
+.week-time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.week-kind { padding: 3px 8px; border-radius: 5px; background: #e8f1ff; color: #1756a9; font-size: 12px; white-space: nowrap; }
+.week-item.course .week-kind { background: #e2f4e7; color: #236b3e; }
+.week-empty { align-self: center; margin: 0; padding-inline: 8px; }
+
 .agenda { padding: 21px; }
 .agenda h2 { margin: 0; font-size: 18px; font-weight: 750; }
 .agenda-count { margin: 7px 0 0; color: var(--muted); font-size: 12px; }
@@ -107,6 +124,12 @@ dialog > .form-actions { margin-top: 20px; }
 }
 
 @media (max-width: 530px) {
+  .week-list { margin: 0 12px 12px; }
+  .week-day { grid-template-columns: 55px minmax(0, 1fr); gap: 4px; padding: 5px; }
+  .week-date { flex-direction: column; justify-content: center; gap: 2px; padding-inline: 2px; }
+  .week-item { grid-template-columns: 76px minmax(0, 1fr) auto; gap: 5px; padding-inline: 4px; }
+  .week-time { font-size: 11px; letter-spacing: -.15px; }
+  .week-kind { padding-inline: 4px; }
   .header-inner { min-height: 62px; }
   .calendar-toolbar { gap: 8px; min-height: 0; padding: 12px; }
   .calendar-toolbar h1 { flex-basis: 100%; }

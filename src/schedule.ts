@@ -11,6 +11,20 @@ const minuteTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/
 // shortcut: FullCalendar 6 offsets years 00–99, revisit when upgrading the calendar adapter.
 export const earliestTaskDate = '0100-01-01'
 
+export function groupWeekItems(start: Date, items: CalendarItem[]) {
+  return Array.from({ length: 7 }, (_, offset) => {
+    // FullCalendar's range markers encode local calendar dates in UTC fields.
+    const day = new Date(start)
+    day.setUTCDate(day.getUTCDate() + offset)
+    const date = day.toISOString().slice(0, 10)
+    return {
+      date,
+      items: items.filter((item) => item.start.slice(0, 10) === date)
+        .sort((first, second) => first.start.localeCompare(second.start)),
+    }
+  })
+}
+
 export function itemFromForm(input: ItemForm, id: string, kind: CalendarItem['kind'] = 'task'): CalendarItem | string {
   const { date, start, end } = input
   const title = input.title.trim()
