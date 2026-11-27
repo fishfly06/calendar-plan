@@ -1,5 +1,5 @@
 import type { CalendarItem, ScheduleData } from './schedule'
-import { changeFollowingOccurrences, saveScheduleRecord } from './recurrence'
+import { changeFollowingOccurrences, hasOccurrence, saveScheduleRecord } from './recurrence'
 import type { ScheduleRecord } from './recurrence'
 
 const databaseName = 'calendar-plan'
@@ -73,6 +73,10 @@ export function loadSchedule(samples: CalendarItem[]) {
   return updateSchedule((saved) => saved ?? { ...emptySchedule(), items: samples })
 }
 
+export function restoreSchedule(schedule: ScheduleData) {
+  return updateSchedule(() => schedule)
+}
+
 export function saveScheduleItem(item: CalendarItem) {
   return updateSchedule((data) => {
     const saved = data?.items
@@ -102,21 +106,23 @@ export function saveScheduleRecords(record: ScheduleRecord) {
 
 export function saveOccurrenceOverride(id: string, replacement: CalendarItem | null) {
   return updateSchedule((saved) => {
-    if (!saved) throw new Error('Missing schedule snapshot')
+    if (!saved || !hasOccurrence(saved, id)) throw new Error('Schedule occurrence not found')
     return { ...saved, occurrenceOverrides: { ...saved.occurrenceOverrides, [id]: replacement } }
   })
 }
 
 export function saveFollowingOccurrences(id: string, replacement: CalendarItem | null) {
   return updateSchedule((saved) => {
-    if (!saved) throw new Error('Missing schedule snapshot')
+    if (!saved || !hasOccurrence(saved, id)) throw new Error('Schedule occurrence not found')
     return changeFollowingOccurrences(saved, id, replacement)
   })
 }
 
 export function saveCompletion(id: string, done: boolean) {
   return updateSchedule((saved) => {
-    if (!saved) throw new Error('Missing schedule snapshot')
+    if (!saved || !(id.includes(':') ? hasOccurrence(saved, id) : saved.items.some((item) => item.id === id))) {
+      throw new Error('Schedule item not found')
+    }
     const completed = { ...saved.completed }
     if (done) completed[id] = true
     else delete completed[id]

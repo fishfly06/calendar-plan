@@ -14,13 +14,26 @@ function weekdays(start: number, end: number) {
   return dates
 }
 
-function occursOn(date: string, slot: WeekdaySlot, weekStart: string, recurrence: Course['recurrence']) {
+export function occursOn(date: string, slot: WeekdaySlot, weekStart: string, recurrence: Course['recurrence']) {
   const weekday = new Date(`${date}T00:00:00Z`).getUTCDay() || 7
   if (!slot.weekdays.includes(weekday)) return false
   if (recurrence === 'weekly') return true
   const weeks = (timestamp(date) - timestamp(weekStart)) / (7 * dayMs)
   const weekNumber = Math.floor(weeks) + 1
   return weekNumber % 2 === (recurrence === 'odd' ? 1 : 0)
+}
+
+export function hasOccurrence(schedule: ScheduleData, id: string) {
+  const [sourceId, slotId, day, extra] = id.split(':')
+  if (!day || extra !== undefined) return false
+  const source = schedule.courses.find(({ id }) => id === sourceId)
+    ?? schedule.recurringTasks.find(({ id }) => id === sourceId)
+  const slot = source?.slots.find(({ id }) => id === slotId)
+  if (!source || !slot || day < (slot.startsOn ?? source.startsOn) || day > (slot.endsOn ?? source.endsOn)) return false
+  const term = 'semesterId' in source ? schedule.semesters.find(({ id }) => id === source.semesterId) : undefined
+  if ('semesterId' in source && !term) return false
+  return occursOn(day, slot, term?.weekStart ?? source.startsOn,
+    slot.recurrence ?? ('recurrence' in source ? source.recurrence : 'weekly'))
 }
 
 function instances(source: Course | RecurringTask,
@@ -74,10 +87,9 @@ export type ScheduleRecord = Semester | Course | RecurringTask
 export function saveScheduleRecord(schedule: ScheduleData, record: ScheduleRecord): ScheduleData {
   if ('weekStart' in record) return { ...schedule, semesters: [...schedule.semesters, record] }
   if (!('semesterId' in record)) return { ...schedule, recurringTasks: [...schedule.recurringTasks, record] }
-  if (!schedule.courses.some(({ id }) => id === record.id)) return { ...schedule, courses: [...schedule.courses, record] }
-
   const semester = schedule.semesters.find(({ id }) => id === record.semesterId)
   if (!semester) throw new Error('Course semester not found')
+  if (!schedule.courses.some(({ id }) => id === record.id)) return { ...schedule, courses: [...schedule.courses, record] }
   const { startsOn, endsOn, recurrence } = record
   const { weekStart } = semester
   const slots = new Map(record.slots.map((slot) => [slot.id, slot]))

@@ -8,10 +8,11 @@ import { completionStatus, findTimeConflict } from './schedule'
 import { localDate, sampleItems } from './samples'
 import { fullDate, ItemDetails, ItemFormDialog, itemTime } from './ItemDialog'
 import { DayList, WeekList } from './ScheduleLists'
-import { deleteScheduleItem, loadSchedule, saveCompletion, saveFollowingOccurrences, saveOccurrenceOverride, saveScheduleItem, saveScheduleRecords } from './scheduleStorage'
+import { deleteScheduleItem, loadSchedule, restoreSchedule, saveCompletion, saveFollowingOccurrences, saveOccurrenceOverride, saveScheduleItem, saveScheduleRecords } from './scheduleStorage'
 import { changeFollowingOccurrences, expandRecurringItems, saveScheduleRecord } from './recurrence'
 import type { ScheduleRecord } from './recurrence'
 import { RecurrenceDialog } from './RecurrenceDialog'
+import { BackupDialog } from './BackupDialog'
 
 const plugins = [dayGrid, interaction]
 const views = [
@@ -40,6 +41,7 @@ export function App() {
   const [title, setTitle] = useState('')
   const [dialog, setDialog] = useState<OpenDialog>()
   const [editingRules, setEditingRules] = useState(false)
+  const [showBackup, setShowBackup] = useState(false)
   const isMonth = view === 'dayGridMonth'
   const items = schedule && [...schedule.items, ...expandRecurringItems({ ...visibleRange, ...schedule })]
   const selectedItems = items?.filter((item) => item.start.slice(0, 10) === selectedDate)
@@ -111,8 +113,11 @@ export function App() {
       <header className="site-header">
         <div className="header-inner">
           <div className="brand"><span className="brand-mark" aria-hidden="true"><span /></span>日历计划</div>
-          <button className="button primary" disabled={!items} onClick={() => setDialog({ mode: 'form' })}><span aria-hidden="true">＋</span> 新建任务</button>
-          <button className="button" disabled={!schedule} onClick={() => setEditingRules(true)}>学期与重复</button>
+          <div className="header-actions">
+            <button className="button primary" disabled={!items} onClick={() => setDialog({ mode: 'form' })}><span aria-hidden="true">＋</span> 新建任务</button>
+            <button className="button" disabled={!schedule} onClick={() => setEditingRules(true)}>学期与重复</button>
+            <button className="button" disabled={!schedule} onClick={() => setShowBackup(true)}>备份</button>
+          </div>
         </div>
       </header>
 
@@ -215,6 +220,9 @@ export function App() {
           remove={(following) => removeItem(dialog.item, following)} />
       )}
       {editingRules && schedule && <RecurrenceDialog schedule={schedule} close={() => setEditingRules(false)} save={saveRules} />}
+      {showBackup && <BackupDialog close={() => setShowBackup(false)}
+        read={() => loadSchedule(sampleItems(new Date()))}
+        restore={async (backup) => setSchedule(await restoreSchedule(backup))} />}
     </>
   )
 }

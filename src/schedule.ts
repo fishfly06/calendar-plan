@@ -69,9 +69,15 @@ export function findTimeConflict(items: CalendarItem[], changed: (item: Calendar
   }
 }
 
-const minuteTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/
+export const minuteTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/
 // shortcut: FullCalendar 6 offsets years 00–99, revisit when upgrading the calendar adapter.
 export const earliestTaskDate = '0100-01-01'
+
+export function isCalendarDate(date: unknown): date is string {
+  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return false
+  const parsed = new Date(`${date}T00:00:00Z`)
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date
+}
 
 export function groupWeekItems(start: Date, items: CalendarItem[]) {
   return Array.from({ length: 7 }, (_, offset) => {
@@ -92,10 +98,7 @@ export function itemFromForm(input: ItemForm, id: string, kind: CalendarItem['ki
   const title = input.title.trim()
   if (!title) return kind === 'course' ? '请输入课程名称。' : '请输入任务标题。'
 
-  const parsed = new Date(`${date}T00:00:00Z`)
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
-    return '请选择有效日期。'
-  }
+  if (!isCalendarDate(date)) return '请选择有效日期。'
   if (date < earliestTaskDate) return '请选择 0100 年或之后的日期。'
 
   const item = { id, title, notes: input.notes.trim(), kind }

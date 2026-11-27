@@ -13,6 +13,7 @@ npx --yes --package @playwright/cli playwright-cli -s=calendar-phase-one open ht
 npx --yes --package @playwright/cli playwright-cli -s=calendar-phase-one run-code --filename tests/calendar.e2e.js
 npx --yes --package @playwright/cli playwright-cli -s=calendar-phase-one run-code --filename tests/storage.e2e.js
 npx --yes --package @playwright/cli playwright-cli -s=calendar-phase-one run-code --filename tests/recurrence.e2e.js
+npx --yes --package @playwright/cli playwright-cli -s=calendar-phase-one run-code --filename tests/backup.e2e.js
 ```
 
 ## 日历与任务
@@ -38,8 +39,8 @@ npx --yes --package @playwright/cli playwright-cli -s=calendar-phase-one run-cod
 ## 本地保存与备份
 
 - 日程保存在当前设备的浏览器本地，关闭并重新打开浏览器后仍可查看。清除浏览器数据可能删除本地日程。
-- 支持将日程导出为备份文件，并从文件恢复。恢复前先校验文件并提示用户确认。确认后完整替换当前日程，取消或校验失败时保留当前日程。
-- 备份应能还原学期、课程、普通任务、重复规则、单次改期或跳过及完成记录。
+- 从页面顶部打开「备份」，点击「导出 JSON」下载完整日程。文件包含学期、课程、普通任务、重复规则、改单次或后续安排的记录及完成状态。
+- 恢复时选择 JSON 文件，点击「恢复日程」并确认覆盖。恢复会完整替换当前本地日程。取消、文件校验失败或写入失败时保留原日程。
 - 第一版暂缓跨设备自动同步和日程提醒。
 
 ## 验收场景
